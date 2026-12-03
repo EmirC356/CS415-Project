@@ -3,7 +3,7 @@
 This folder holds the committed fold files. The format and construction rule are in [`docs/contracts.md#fold-file`](../docs/contracts.md#fold-file).
 
 - `folds_artist.csv`: artist-grouped, quadrant-stratified 10-fold, `random_state=415`. Needed before any model run.
-- `folds_random.csv`: the same protocol without artist grouping. It measures the artist effect and is made after the progress report.
+- `folds_random.csv`: the same protocol without artist grouping. It measures the artist effect (baseline and best MERT head only, framework §4.1). Its test checks that it has the same clips, artist keys and quadrants as `folds_artist.csv` and near-equal fold sizes; artists may span folds by design.
 
 The fold-generation script and its integrity test live here as well. Nobody trains on a fold file until the integrity test passes.
 
@@ -13,12 +13,14 @@ The fold-generation script and its integrity test live here as well. Nobody trai
 |---|---|
 | `folds_artist.csv` | `song_id, artist_norm, quadrant, fold` for the 1,744 clips |
 | `folds_artist_report.md` | Settings, library versions, per-fold sizes and quadrant shares (for the report) |
-| `make_folds.py` | Builds both files from `data/interim/labels.csv`, then runs the integrity test |
-| `test_folds.py` | Integrity test; runs without `labels.csv` too (then skips the label checks) |
+| `folds_random.csv` | Same columns; `StratifiedKFold(10, shuffle=True, random_state=415)` on `quadrant`, no artist grouping |
+| `folds_random_report.md` | The same report for the random split, incl. the share of test clips whose artist is in training (62.6 %) |
+| `make_folds.py` | Builds all four files from `data/interim/labels.csv`, then runs the integrity tests (`--which artist\|random\|both`) |
+| `test_folds.py` | Integrity tests for both files; run without `labels.csv` too (then the label checks are skipped) |
 
 ```bash
-python splits/make_folds.py     # regenerate (needs data/interim/labels.csv)
-python splits/test_folds.py     # check the committed file
+python splits/make_folds.py     # regenerate both files (needs data/interim/labels.csv)
+python splits/test_folds.py     # check the committed files
 ```
 
 ## Using the folds
