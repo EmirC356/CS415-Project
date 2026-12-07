@@ -28,7 +28,11 @@ Reuses the version 1 metric functions and adds the post-report analyses (framewo
 - The C1–C7 report (`--criteria`)
 
 ```bash
-python eval/evaluate_v2.py results/predictions/*.csv --out results/metrics_v2.md --criteria results/criteria.md \n    --compare opensmile_ridge mert_ridge --compare opensmile_svr mert_ridge \n    --compare opensmile_ridge_homo mert_ridge_homo \n    --compare opensmile_ridge_homo opensmile_hetero_b0_ens5 --compare opensmile_ridge_homo opensmile_hetero_b0.5_ens5 \n    --compare opensmile_hetero_b0_ens5 opensmile_hetero_b0.5_ens5
+python eval/evaluate_v2.py results/predictions/*.csv --out results/metrics_v2.md --criteria results/criteria.md \
+    --compare opensmile_ridge mert_ridge --compare opensmile_svr mert_ridge \
+    --compare opensmile_ridge_homo mert_ridge_homo \
+    --compare opensmile_ridge_homo opensmile_hetero_b0_ens5 --compare opensmile_ridge_homo opensmile_hetero_b0.5_ens5 \
+    --compare opensmile_hetero_b0_ens5 opensmile_hetero_b0.5_ens5
 pytest eval/test_evaluate_v2.py     # synthetic checks, no data needed
 ```
 
