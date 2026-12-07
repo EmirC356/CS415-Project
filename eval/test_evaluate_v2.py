@@ -149,3 +149,28 @@ def test_end_to_end_is_deterministic(tmp_path):
     assert "het_ens3 (artist)" in text and "σ decomposition" in text
     t = [ln for ln in text.splitlines() if ln.startswith("| base_ridge") and "| R2 " in ln]
     assert t and all("1.000" in ln for ln in t)  # good_ridge better in every fold
+
+
+def test_criteria_c4_and_c5_run_with_default_names(tmp_path):
+    rng = np.random.default_rng(11)
+    lab, folds, preds = _fake_project(tmp_path, rng)
+    base = pd.read_csv(preds[0])
+    y = pd.read_csv(lab).set_index("song_id").loc[base.song_id]
+    for model, sig in [("opensmile_deterministic_mlp", False), ("opensmile_hetero_b0.5", True)]:
+        for seed in range(5):
+            e = 0.15 * rng.standard_normal((2, len(base)))
+            d = base.assign(model=model, seed=seed, mu_V=y.mu_V.to_numpy() + e[0], mu_A=y.mu_A.to_numpy() + e[1],
+                            sigma_V=0.15 if sig else np.nan, sigma_A=0.15 if sig else np.nan)
+            path = tmp_path / f"{model}__artist__seed{seed}.csv"
+            d.to_csv(path, index=False)
+            preds.append(path)
+    crit = tmp_path / "c.md"
+    cmd = [sys.executable, str(ROOT / "eval/evaluate_v2.py"), *map(str, preds), "--labels", str(lab),
+           "--folds", str(folds), "--out", str(tmp_path / "m.md"), "--criteria", str(crit),
+           "--n-boot", "100", "--n-sim", "20", "--no-spread"]
+    subprocess.run(cmd, check=True, capture_output=True)
+    lines = crit.read_text(encoding="utf-8").splitlines()
+    c4 = [ln for ln in lines if ln.startswith("| C4 ")]
+    c5 = [ln for ln in lines if ln.startswith("| C5 ") and "opensmile_hetero_b0.5_ens5" in ln]
+    assert len(c4) == 1 and "not run" not in c4[0] and "ΔR²" in c4[0]
+    assert len(c5) == 1 and "constant σ on the same μ̂" in c5[0] and "(proxy reference)" in c5[0]

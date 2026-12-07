@@ -488,6 +488,8 @@ def criteria_report(res: dict, cfg: dict) -> str:
             status = "met" if ok else "not met"
             if note.startswith(" Provisional"):
                 status += " (provisional)"
+            elif note:
+                status += " (proxy reference)"
             rows.append((code, "primary", status, f"`{m}`: " + "<br>".join(ev) + note))
     rows.append(("C6a, C6b", "after the report", "not run", "H2b probe not run yet"))
 
@@ -504,7 +506,7 @@ DEFAULT_CRITERIA = {
     "baseline": ["opensmile_ridge", "opensmile_svr"],
     "same_head": ["opensmile_ridge", "mert_ridge"],
     "panns": ["panns_ridge", "mert_ridge"],
-    "c4": ["opensmile_deterministic_mlp", "opensmile_hetero_b0.5_ens5"],  # src/train.py --model deterministic_mlp
+    "c4": ["opensmile_deterministic_mlp_ens5", "opensmile_hetero_b0.5_ens5"],  # src/train.py --model deterministic_mlp, 5 seeds
     "hetero": ["opensmile_hetero_b0.5_ens5", "opensmile_hetero_b0_ens5"],
     "const_ref": None,  # None = constant σ on the same μ̂ (const_sigma_nll); or a model name
 }

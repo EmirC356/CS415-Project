@@ -28,12 +28,12 @@ Reuses the version 1 metric functions and adds the post-report analyses (framewo
 - The C1–C7 report (`--criteria`)
 
 ```bash
-python eval/evaluate_v2.py results/predictions/*.csv --out results/metrics_v2.md --criteria results/criteria.md     --compare opensmile_ridge mert_ridge --compare opensmile_ridge_homo opensmile_hetero_b0_ens5
+python eval/evaluate_v2.py results/predictions/*.csv --out results/metrics_v2.md --criteria results/criteria.md \n    --compare opensmile_ridge mert_ridge --compare opensmile_svr mert_ridge \n    --compare opensmile_ridge_homo mert_ridge_homo \n    --compare opensmile_ridge_homo opensmile_hetero_b0_ens5 --compare opensmile_ridge_homo opensmile_hetero_b0.5_ens5 \n    --compare opensmile_hetero_b0_ens5 opensmile_hetero_b0.5_ens5
 pytest eval/test_evaluate_v2.py     # synthetic checks, no data needed
 ```
 
-`--no-spread` skips everything that uses the listener SD s. The committed `results/metrics_v2.md` was made with it, because the machine that ran it did not have the label file of record. Rerun without the flag on `data/interim/labels_fixed.csv` to fill in the s analyses and the σ decomposition.
+`--no-spread` skips everything that uses the listener SD s. The committed `results/metrics_v2.md` was made with it, because the machine that ran it did not have the label file of record. This is the command that made the committed files (plus `--no-spread`); the simulation columns depend on the comparison list, so keep it when you rerun. Rerun without the flag on `data/interim/labels_fixed.csv` to fill in the s analyses and the σ decomposition.
 
-Model names used by the criteria report (change `DEFAULT_CRITERIA` if yours differ): `opensmile_ridge`, `opensmile_svr`, `mert_ridge`, `panns_ridge`, `opensmile_deterministic_mlp` (MSE twin of the heteroscedastic MLP, for C4; this is the name `src/train.py --model deterministic_mlp` writes), `opensmile_hetero_b0.5` / `opensmile_hetero_b0` (5 seeds).
+Model names used by the criteria report (change `DEFAULT_CRITERIA` if yours differ): `opensmile_ridge`, `opensmile_svr`, `mert_ridge`, `panns_ridge`, `opensmile_deterministic_mlp` with 5 seeds, scored as `_ens5` (MSE twin of the heteroscedastic MLP, for C4; this is the name `src/train.py --model deterministic_mlp` writes), `opensmile_hetero_b0.5` / `opensmile_hetero_b0` (5 seeds).
 
 C5 reference: a constant σ on the same μ̂ (`const_sigma_nll`). For test fold k, σ is the RMS of the out-of-fold residuals on its validation fold (k+1) mod 10. This is a proxy for the head's own validation residuals, which the prediction files do not hold; set `const_ref` to a model name to compare against that model's NLL instead.
