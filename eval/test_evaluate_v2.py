@@ -88,6 +88,26 @@ def test_grouped_bootstrap_keeps_artists_whole():
         assert counts[0] == counts[1] and counts[3] == counts[4] == counts[5]
 
 
+def test_const_sigma_uses_validation_fold_residuals_only():
+    rng = np.random.default_rng(3)
+    k, n = 10, 200
+    fold = np.repeat(np.arange(k), n)
+    scale = np.repeat(np.linspace(0.1, 0.3, k), n)  # residual SD differs per fold
+    mu = rng.normal(0, 0.3, k * n)
+    g = pd.DataFrame({"fold_id": fold, "mu_V": mu, "y_V": mu + scale * rng.standard_normal(k * n)})
+    nll = v2.const_sigma_nll(g, "V")
+    e = (g.y_V - g.mu_V).to_numpy()
+    for f in range(k):
+        s2 = np.mean(e[fold == (f + 1) % k] ** 2)
+        ef = e[fold == f]
+        assert np.isclose(nll[f], np.mean(0.5 * np.log(2 * np.pi * s2) + 0.5 * ef**2 / s2))
+    # changing the test fold's own residuals must not change its σ: only the squared-error term moves
+    g2 = g.copy()
+    g2.loc[g2.fold_id == 4, "y_V"] += 1.0
+    nll2 = v2.const_sigma_nll(g2, "V")
+    assert np.allclose(nll2.drop([3, 4]), nll.drop([3, 4]))
+
+
 def _fake_project(tmp: Path, rng) -> tuple[Path, Path, list[Path]]:
     n = 400
     ids = np.arange(2, 2 + n)

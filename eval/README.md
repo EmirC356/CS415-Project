@@ -34,4 +34,6 @@ pytest eval/test_evaluate_v2.py     # synthetic checks, no data needed
 
 `--no-spread` skips everything that uses the listener SD s. The committed `results/metrics_v2.md` was made with it, because the machine that ran it did not have the label file of record. Rerun without the flag on `data/interim/labels_fixed.csv` to fill in the s analyses and the σ decomposition.
 
-Model names used by the criteria report (change `DEFAULT_CRITERIA` if yours differ): `opensmile_ridge`, `opensmile_svr`, `mert_ridge`, `panns_ridge`, `opensmile_mse_mlp` (MSE twin of the heteroscedastic MLP, for C4), `opensmile_hetero_b0.5` / `opensmile_hetero_b0` (5 seeds), `opensmile_ridge_homo`.
+Model names used by the criteria report (change `DEFAULT_CRITERIA` if yours differ): `opensmile_ridge`, `opensmile_svr`, `mert_ridge`, `panns_ridge`, `opensmile_deterministic_mlp` (MSE twin of the heteroscedastic MLP, for C4; this is the name `src/train.py --model deterministic_mlp` writes), `opensmile_hetero_b0.5` / `opensmile_hetero_b0` (5 seeds).
+
+C5 reference: a constant σ on the same μ̂ (`const_sigma_nll`). For test fold k, σ is the RMS of the out-of-fold residuals on its validation fold (k+1) mod 10. This is a proxy for the head's own validation residuals, which the prediction files do not hold; set `const_ref` to a model name to compare against that model's NLL instead.

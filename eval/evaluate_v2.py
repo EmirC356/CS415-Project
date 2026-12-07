@@ -327,6 +327,25 @@ def spread_stats(g: pd.DataFrame, d: str, idx_list) -> dict:
     return out
 
 
+def const_sigma_nll(g: pd.DataFrame, d: str) -> pd.Series:
+    """Per-fold NLL of a constant σ on the run's own μ̂ (the C5 reference, framework §4.4).
+
+    For test fold k, σ is the RMS of the out-of-fold residuals on its validation
+    fold (k+1) % K. Proxy: those residuals come from the model that had fold
+    k+1 as its test fold, not from the fold-k model itself (the prediction files
+    hold no validation-fold predictions). The test-fold residuals are never used.
+    """
+    e = (g[f"y_{d}"] - g[f"mu_{d}"]).to_numpy()
+    folds = g["fold_id"].to_numpy()
+    ks = np.sort(np.unique(folds))
+    out = {}
+    for k in ks:
+        s2 = np.mean(e[folds == (k + 1) % len(ks)] ** 2)
+        ek = e[folds == k]
+        out[k] = float(np.mean(0.5 * np.log(2 * np.pi * s2) + 0.5 * ek**2 / s2))
+    return pd.Series(out)
+
+
 def sigma_decomposition(g: pd.DataFrame, d: str) -> dict:
     """Descriptive OLS of σ̂² on standardised s²/n, seed-ensemble variance and |μ̂|."""
     cols = {"s2/n": (g[f"s_{d}"] ** 2 / g["n_raters"]).to_numpy(), "|mu_hat|": np.abs(g[f"mu_{d}"].to_numpy())}
@@ -435,21 +454,30 @@ def criteria_report(res: dict, cfg: dict) -> str:
                 if code == "C5":
                     p68, p95 = f["PICP68"].median(), f["PICP95"].median()
                     ok &= 0.60 <= p68 <= 0.76 and 0.90 <= p95 <= 0.98
-                    ref = run_key(cfg["const_ref"])
                     line = f"{d}: median PICP68 {p68:.3f}, PICP95 {p95:.3f}"
-                    if ref:
-                        rf = pf[(pf.model == cfg["const_ref"]) & (pf.split_type == "artist") & (pf.dim == d)]
-                        rf = rf.groupby("fold")["NLL"].mean()
-                        pb, lo, hi = p_better((f["NLL"] - rf).to_numpy(), False, 2000, np.random.default_rng(SEED))
+                    ref = cfg["const_ref"]
+                    if ref is None:  # constant σ on the same μ̂, from the validation-fold residuals
+                        rf, ref_name = const_sigma_nll(runs[k], d), "constant σ on the same μ̂"
+                        note = (" Constant σ for test fold k = RMS of the out-of-fold residuals on its validation "
+                                "fold (k+1) mod 10 (proxy: the files hold no validation-fold predictions of the "
+                                "fold-k model).")
+                    elif run_key(ref):
+                        rf = pf[(pf.model == ref) & (pf.split_type == "artist") & (pf.dim == d)]
+                        rf, ref_name = rf.groupby("fold")["NLL"].mean(), f"`{ref}`"
+                        if not np.allclose(runs[k][f"mu_{d}"], runs[run_key(ref)][f"mu_{d}"]):
+                            note = (" Provisional: the constant-σ reference uses a different μ̂ (§4.4 asks for "
+                                    "the same μ̂).")
+                    else:
+                        rf = None
+                    if rf is not None:
+                        diff = f["NLL"].to_numpy() - rf.reindex(f.index).to_numpy()
+                        pb, lo, hi = p_better(diff, False, 2000, np.random.default_rng(SEED))
                         ok &= pb >= P_RULE
-                        line += f"; P(NLL better than {cfg['const_ref']}) = {pb:.2f} [{lo:.2f}, {hi:.2f}]"
-                        same = np.allclose(runs[k][f"mu_{d}"], runs[ref][f"mu_{d}"])
-                        if not same:
-                            note = (" Provisional: the constant-σ reference uses a different μ̂ (§4.4 asks for the "
-                                    "same μ̂; that needs the head's own validation residuals).")
+                        line += (f"; NLL {f['NLL'].median():.3f} vs {rf.median():.3f} (fold medians), "
+                                 f"P(better than {ref_name}) = {pb:.2f} [{lo:.2f}, {hi:.2f}]")
                     else:
                         ok = False
-                        line += f"; reference `{cfg['const_ref']}` missing"
+                        line += f"; reference `{ref}` missing"
                 else:
                     diff = (f["AURC_sigma"] - f["AURC_abs_mu"]).to_numpy() if "AURC_sigma" in f else None
                     pb, lo, hi = p_better(diff, False, 2000, np.random.default_rng(SEED))
@@ -458,7 +486,7 @@ def criteria_report(res: dict, cfg: dict) -> str:
                             f"P(σ better) = {pb:.2f} [{lo:.2f}, {hi:.2f}]")
                 ev.append(line)
             status = "met" if ok else "not met"
-            if note:
+            if note.startswith(" Provisional"):
                 status += " (provisional)"
             rows.append((code, "primary", status, f"`{m}`: " + "<br>".join(ev) + note))
     rows.append(("C6a, C6b", "after the report", "not run", "H2b probe not run yet"))
@@ -476,9 +504,9 @@ DEFAULT_CRITERIA = {
     "baseline": ["opensmile_ridge", "opensmile_svr"],
     "same_head": ["opensmile_ridge", "mert_ridge"],
     "panns": ["panns_ridge", "mert_ridge"],
-    "c4": ["opensmile_mse_mlp", "opensmile_hetero_b0.5_ens5"],
+    "c4": ["opensmile_deterministic_mlp", "opensmile_hetero_b0.5_ens5"],  # src/train.py --model deterministic_mlp
     "hetero": ["opensmile_hetero_b0.5_ens5", "opensmile_hetero_b0_ens5"],
-    "const_ref": "opensmile_ridge_homo",
+    "const_ref": None,  # None = constant σ on the same μ̂ (const_sigma_nll); or a model name
 }
 
 
