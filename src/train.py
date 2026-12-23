@@ -15,7 +15,8 @@ Strictly adheres to:
 - Logging per-epoch validation sigma distribution stats to outputs/sigma_logs_<feature_type>.csv.
 - Saving out-of-fold test predictions to:
     - outputs/preds_<feature_type>_<model>.csv
-    - results/predictions/<model>__artist__seed<seed>.csv (with json sidecar)
+    - results/predictions/<model>__<split>__seed<seed>.csv (with json sidecar)
+    - results/predictions/val/<same name>.csv (each fold model on its validation fold)
 """
 
 from __future__ import annotations
@@ -26,6 +27,7 @@ import json
 import logging
 import os
 import random
+from pathlib import Path
 from typing import Dict, List, Optional, Tuple
 
 import numpy as np
@@ -197,12 +199,13 @@ def train_fold_heteroscedastic(
     beta: float = 0.5,
     sigma_min: float = 0.01,
     sigma_max_factor: float = 2.0,
-) -> Tuple[np.ndarray, np.ndarray, List[Dict[str, float]], Dict[str, float]]:
+) -> Tuple[np.ndarray, np.ndarray, List[Dict[str, float]], Dict[str, float], Tuple[np.ndarray, np.ndarray]]:
     """Train HeteroscedasticMLP on 8 training folds, validate on 1 fold, evaluate on test fold.
 
     sigma is bounded to [sigma_min, sigma_max_factor * sd(y_train)] per dimension.
     Stage 2 minimises the beta-NLL; early stopping and model selection use the plain
-    validation NLL (beta = 0). Returns (mu, sigma, per-epoch logs, final stability stats).
+    validation NLL (beta = 0). Returns (mu, sigma, per-epoch logs, final stability stats,
+    (validation mu, validation sigma)).
     """
     if X_test is None:
         X_test = X_val
@@ -284,6 +287,7 @@ def train_fold_heteroscedastic(
         pred_mu, pred_sigma = model(x_test_tensor)
         oof_mu = pred_mu.cpu().numpy()
         oof_sigma = pred_sigma.cpu().numpy()
+        val_mu, val_sigma = (t.cpu().numpy() for t in model(val_dataset.tensors[0].to(device)))
 
     final = {
         "fold": fold,
@@ -298,7 +302,7 @@ def train_fold_heteroscedastic(
     if final["unstable"]:
         logger.warning("Fold %d: %.1f %% of test sigmas near a bound (> %.0f %%): flagged unstable",
                        fold, 100 * final["near_bound_all"], 100 * UNSTABLE_SHARE)
-    return oof_mu, oof_sigma, logs, final
+    return oof_mu, oof_sigma, logs, final, (val_mu, val_sigma)
 
 
 def train_fold_deterministic_mlp(
@@ -316,7 +320,7 @@ def train_fold_deterministic_mlp(
     weight_decay: float = 1e-4,
     batch_size: int = 32,
     device: torch.device = torch.device("cpu"),
-) -> Tuple[np.ndarray, np.ndarray, List[Dict[str, float]]]:
+) -> Tuple[np.ndarray, np.ndarray, List[Dict[str, float]], Tuple[np.ndarray, np.ndarray]]:
     """Train DeterministicMLP on 8 training folds, early-stop on val fold, evaluate on test fold."""
     if X_test is None:
         X_test = X_val
@@ -375,6 +379,7 @@ def train_fold_deterministic_mlp(
     with torch.no_grad():
         x_test_tensor = torch.tensor(X_test, dtype=torch.float32).to(device)
         pred_mu = model(x_test_tensor).cpu().numpy()
+        val_mu = model(val_dataset.tensors[0].to(device)).cpu().numpy()
 
     # Estimate training residual std as constant sigma baseline
     with torch.no_grad():
@@ -383,7 +388,7 @@ def train_fold_deterministic_mlp(
         residual_std = np.std(y_train - train_preds, axis=0)
     pred_sigma = np.tile(residual_std, (len(X_test), 1))
 
-    return pred_mu, pred_sigma, logs
+    return pred_mu, pred_sigma, logs, (val_mu, np.tile(residual_std, (len(X_val), 1)))
 
 
 def run_cross_validation(
@@ -408,6 +413,10 @@ def run_cross_validation(
 ) -> pd.DataFrame:
     """Run full 10-fold cross-validation pipeline with 80/10/10 split."""
     set_seed(seed)
+
+    split_type = Path(splits_path).stem.removeprefix("folds_") if splits_path else "artist"
+    if split_type not in ("artist", "random"):
+        raise ValueError(f"Expected folds_artist.csv or folds_random.csv, got '{splits_path}'")
 
     if device_name == "auto":
         device = torch.device("cuda" if torch.cuda.is_available() else "cpu")
@@ -446,6 +455,7 @@ def run_cross_validation(
     logger.info("Found %d folds: %s with total %d samples", len(folds), folds, len(song_ids))
 
     oof_preds_list = []
+    val_preds_list = []
     all_sigma_logs = []
     stability_rows = []
     # Contract model name, e.g. opensmile_hetero_b0.5 (beta in the name so runs do not overwrite each other)
@@ -457,7 +467,7 @@ def run_cross_validation(
     model_name = f"{feature_type}_{run_tag}"
 
     os.makedirs("outputs", exist_ok=True)
-    os.makedirs("results/predictions", exist_ok=True)
+    os.makedirs("results/predictions/val", exist_ok=True)
 
     for fold in folds:
         logger.info("================== Processing Test Fold %d / %d ==================", fold, len(folds) - 1)
@@ -483,7 +493,7 @@ def run_cross_validation(
         X_test = scaler.transform(X_test_raw)
 
         if model_type == "heteroscedastic_mlp":
-            oof_mu, oof_sigma, logs, final = train_fold_heteroscedastic(
+            oof_mu, oof_sigma, logs, final, (val_mu, val_sigma) = train_fold_heteroscedastic(
                 fold=fold,
                 X_train=X_train,
                 y_train=y_train,
@@ -505,7 +515,7 @@ def run_cross_validation(
             stability_rows.append(final)
 
         elif model_type == "deterministic_mlp":
-            oof_mu, oof_sigma, logs = train_fold_deterministic_mlp(
+            oof_mu, oof_sigma, logs, (val_mu, val_sigma) = train_fold_deterministic_mlp(
                 fold=fold,
                 X_train=X_train,
                 y_train=y_train,
@@ -526,6 +536,7 @@ def run_cross_validation(
             ridge = RidgeBaseline()
             ridge.fit(X_train, y_train)
             oof_mu, oof_sigma = ridge.predict(X_test)
+            val_mu, val_sigma = ridge.predict(X_val)
 
 
         else:
@@ -540,6 +551,17 @@ def run_cross_validation(
             "sigma_a": oof_sigma[:, 1],
         })
         oof_preds_list.append(fold_preds)
+        val_preds_list.append(pd.DataFrame({
+            "fold_id": fold,
+            "split_type": split_type,
+            "seed": seed,
+            "model": model_name,
+            "song_id": df_merged.loc[val_mask, "song_id"].to_numpy(),
+            "mu_V": val_mu[:, 0],
+            "mu_A": val_mu[:, 1],
+            "sigma_V": val_sigma[:, 0],
+            "sigma_A": val_sigma[:, 1],
+        }))
 
     # Save out-of-fold predictions
     oof_df = pd.concat(oof_preds_list, ignore_index=True)
@@ -551,10 +573,10 @@ def run_cross_validation(
     logger.info("Saved out-of-fold predictions to: %s (Shape: %s)", preds_out_path, oof_df.shape)
 
     # 2. Save to team contract results/predictions/ format
-    contract_preds_path = os.path.join("results", "predictions", f"{model_name}__artist__seed{seed}.csv")
+    contract_preds_path = os.path.join("results", "predictions", f"{model_name}__{split_type}__seed{seed}.csv")
     contract_df = pd.DataFrame({
         "fold_id": oof_df["fold"],
-        "split_type": "artist",
+        "split_type": split_type,
         "seed": seed,
         "model": model_name,
         "song_id": oof_df["song_id"],
@@ -566,12 +588,16 @@ def run_cross_validation(
     contract_df.to_csv(contract_preds_path, index=False)
     logger.info("Saved contract-format predictions to: %s", contract_preds_path)
 
+    # 3. Each fold model's predictions on its own validation fold; fold_id = that model's TEST fold (for C5)
+    val_path = os.path.join("results", "predictions", "val", f"{model_name}__{split_type}__seed{seed}.csv")
+    pd.concat(val_preds_list, ignore_index=True).to_csv(val_path, index=False)
+
     # Save sidecar JSON
-    sidecar_path = os.path.join("results", "predictions", f"{model_name}__artist__seed{seed}.json")
+    sidecar_path = os.path.join("results", "predictions", f"{model_name}__{split_type}__seed{seed}.json")
     sidecar_meta = {
         "model": model_name,
         "feature_type": feature_type,
-        "split_type": "artist",
+        "split_type": split_type,
         "seed": seed,
         "sklearn": sklearn.__version__,
         "torch": torch.__version__,
