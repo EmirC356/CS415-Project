@@ -49,6 +49,9 @@ If the artist field is missing or unusable, group by `song_id` instead and recor
 |---|---|---|
 | openSMILE | `cache/opensmile/clip_features.parquet` | clip × (mean, std of each feature) |
 | MERT-v1-95M | `cache/mert95m/<song_id>.npy` | window × 13 layers × 768; 5 s windows at 24 kHz |
+| Random-init MERT | `cache/mert95m_random/<song_id>.npy` | same as MERT; untrained weights, seed 415 (null model for H2b) |
+| PANNs CNN14 | `cache/panns_cnn14/<song_id>.npy` | window × 2048; the same 5 s windows, at 32 kHz |
+| PANNs CNN14, per clip | `cache/panns_cnn14/clip_features.parquet` | clip × 2048 (window mean); same layout as the openSMILE file |
 
 - Layer pooling (window mean) happens in the model code, not in the cache.
 - Record the extraction settings in `cache/<encoder>/meta.json`.
