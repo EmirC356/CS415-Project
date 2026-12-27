@@ -108,6 +108,19 @@ def test_const_sigma_uses_validation_fold_residuals_only():
     assert np.allclose(nll2.drop([3, 4]), nll.drop([3, 4]))
 
 
+def test_const_sigma_with_own_validation_predictions():
+    rng = np.random.default_rng(4)
+    k, n = 10, 50
+    g = pd.DataFrame({"song_id": np.arange(k * n), "fold_id": np.repeat(np.arange(k), n),
+                      "mu_V": rng.normal(size=k * n), "y_V": rng.normal(size=k * n)})
+    val = pd.concat([g.loc[g.fold_id == (f + 1) % k, ["song_id", "y_V"]].assign(fold_id=f) for f in range(k)])
+    val["mu_V"] = val["y_V"] + 0.1 * (1 + val["fold_id"]) * rng.choice([-1, 1], len(val))  # residual RMS = 0.1 (f + 1)
+    nll = v2.const_sigma_nll(g, "V", val.set_index(["fold_id", "song_id"])[["mu_V"]])
+    for f in range(k):
+        s2, e = (0.1 * (f + 1)) ** 2, (g.y_V - g.mu_V)[g.fold_id == f]
+        assert np.isclose(nll[f], np.mean(0.5 * np.log(2 * np.pi * s2) + 0.5 * e**2 / s2))
+
+
 def _fake_project(tmp: Path, rng) -> tuple[Path, Path, list[Path]]:
     n = 400
     ids = np.arange(2, 2 + n)
@@ -174,3 +187,12 @@ def test_criteria_c4_and_c5_run_with_default_names(tmp_path):
     c5 = [ln for ln in lines if ln.startswith("| C5 ") and "opensmile_hetero_b0.5_ens5" in ln]
     assert len(c4) == 1 and "not run" not in c4[0] and "ΔR²" in c4[0]
     assert len(c5) == 1 and "constant σ on the same μ̂" in c5[0] and "(proxy reference)" in c5[0]
+
+    # with the fold models' own validation predictions of all 5 seeds the reference is exact
+    (tmp_path / "val").mkdir()
+    for path in preds[-5:]:
+        d = pd.read_csv(path)
+        d.assign(fold_id=(d["fold_id"] - 1) % 10).to_csv(tmp_path / "val" / path.name, index=False)
+    subprocess.run(cmd, check=True, capture_output=True)
+    c5 = [ln for ln in crit.read_text(encoding="utf-8").splitlines() if ln.startswith("| C5 ") and "b0.5_ens5" in ln]
+    assert "own residuals" in c5[0] and "(proxy reference)" not in c5[0]

@@ -327,20 +327,45 @@ def spread_stats(g: pd.DataFrame, d: str, idx_list) -> dict:
     return out
 
 
-def const_sigma_nll(g: pd.DataFrame, d: str) -> pd.Series:
+def load_val(preds: list[Path], runs: dict) -> dict[tuple, pd.DataFrame]:
+    """(model, split_type, seed) -> validation-fold predictions of the fold models, indexed by (fold_id, song_id).
+
+    Read from `val/<same file name>` next to each prediction file (src/train.py writes them); there `fold_id` is
+    the fold model's test fold. A seed ensemble gets the mean over its members and is left out if a member is missing.
+    """
+    v = [pd.read_csv(q) for q in (p.parent / "val" / p.name for p in preds) if q.is_file()]
+    if not v:
+        return {}
+    v = pd.concat(v, ignore_index=True)
+    out = {}
+    for m, s, sd in runs:
+        base, _, k = m.rpartition("_ens") if sd == -1 else (m, "", "1")
+        q = v[(v["model"] == base) & (v["split_type"] == s) & ((v["seed"] == sd) | (sd == -1))]
+        if len(q) and q["seed"].nunique() == int(k):
+            out[(m, s, sd)] = q.groupby(["fold_id", "song_id"])[["mu_V", "mu_A"]].mean()
+    return out
+
+
+def const_sigma_nll(g: pd.DataFrame, d: str, val: pd.DataFrame | None = None) -> pd.Series:
     """Per-fold NLL of a constant σ on the run's own μ̂ (the C5 reference, framework §4.4).
 
     For test fold k, σ is the RMS of the out-of-fold residuals on its validation
-    fold (k+1) % K. Proxy: those residuals come from the model that had fold
-    k+1 as its test fold, not from the fold-k model itself (the prediction files
-    hold no validation-fold predictions). The test-fold residuals are never used.
+    fold (k+1) % K. With `val` (load_val) they are the fold-k model's own
+    residuals there, as §4.4 asks. Without it they are a proxy: they come from the
+    model that had fold k+1 as its test fold. The test-fold residuals are never used.
     """
     e = (g[f"y_{d}"] - g[f"mu_{d}"]).to_numpy()
     folds = g["fold_id"].to_numpy()
     ks = np.sort(np.unique(folds))
+    y = g.set_index("song_id")[f"y_{d}"] if val is not None else None
     out = {}
     for k in ks:
-        s2 = np.mean(e[folds == (k + 1) % len(ks)] ** 2)
+        if val is None:
+            s2 = np.mean(e[folds == (k + 1) % len(ks)] ** 2)
+        else:
+            mu = val.loc[k, f"mu_{d}"]
+            assert set(mu.index) == set(g.loc[folds == (k + 1) % len(ks), "song_id"]), f"fold {k}: wrong validation clips"
+            s2 = np.mean((y.loc[mu.index] - mu).to_numpy() ** 2)
         ek = e[folds == k]
         out[k] = float(np.mean(0.5 * np.log(2 * np.pi * s2) + 0.5 * ek**2 / s2))
     return pd.Series(out)
@@ -457,8 +482,10 @@ def criteria_report(res: dict, cfg: dict) -> str:
                     line = f"{d}: median PICP68 {p68:.3f}, PICP95 {p95:.3f}"
                     ref = cfg["const_ref"]
                     if ref is None:  # constant σ on the same μ̂, from the validation-fold residuals
-                        rf, ref_name = const_sigma_nll(runs[k], d), "constant σ on the same μ̂"
-                        note = (" Constant σ for test fold k = RMS of the out-of-fold residuals on its validation "
+                        val = res["val"].get(k)
+                        rf, ref_name = const_sigma_nll(runs[k], d, val), "constant σ on the same μ̂"
+                        note = (" Constant σ for test fold k = RMS of the fold-k model's own residuals on its "
+                                "validation fold (k+1) mod 10." if val is not None else " Constant σ for test fold k = RMS of the out-of-fold residuals on its validation "
                                 "fold (k+1) mod 10 (proxy: the files hold no validation-fold predictions of the "
                                 "fold-k model).")
                     elif run_key(ref):
@@ -488,10 +515,10 @@ def criteria_report(res: dict, cfg: dict) -> str:
             status = "met" if ok else "not met"
             if note.startswith(" Provisional"):
                 status += " (provisional)"
-            elif note:
+            elif "(proxy" in note:
                 status += " (proxy reference)"
             rows.append((code, "primary", status, f"`{m}`: " + "<br>".join(ev) + note))
-    rows.append(("C6a, C6b", "after the report", "not run", "H2b probe not run yet"))
+    rows.append(("C6a, C6b", "after the report", "not covered here", "separate H2b probe, not computed by this script"))
 
     out = ["# Criteria C1-C7 (eval/evaluate_v2.py --criteria)", "",
            "Definitions: docs/framework.md §4.4. Artist-grouped folds only. P = share of test folds in which the "
@@ -648,7 +675,7 @@ def main() -> None:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         args.out.write_text(text, encoding="utf-8", newline="\n")
     if args.criteria:
-        res = {"stats": st, "pf": pf, "runs": runs, "compare": compare}
+        res = {"stats": st, "pf": pf, "runs": runs, "compare": compare, "val": load_val(args.preds, runs)}
         args.criteria.parent.mkdir(parents=True, exist_ok=True)
         args.criteria.write_text(criteria_report(res, cfg), encoding="utf-8", newline="\n")
 
