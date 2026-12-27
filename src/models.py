@@ -136,8 +136,11 @@ class HeteroscedasticMLP(nn.Module):
         nn.init.xavier_uniform_(self.head.weight)
         nn.init.zeros_(self.head.bias)
 
-    def forward(self, x: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+    def forward(self, x: torch.Tensor, faithful: bool = False) -> Tuple[torch.Tensor, torch.Tensor]:
         """Forward pass.
+
+        faithful=True feeds the sigma outputs a detached backbone output, so the sigma
+        loss cannot change the backbone (Stirn et al. 2023). The values are the same.
 
         Returns:
             mu: Tensor of shape (batch_size, 2) representing [mu_v, mu_a]
@@ -146,9 +149,19 @@ class HeteroscedasticMLP(nn.Module):
         h = self.backbone(x)
         out = self.head(h)
         mu = out[:, :2]
-        raw_sigma = out[:, 2:]
+        raw_sigma = self.head(h.detach())[:, 2:] if faithful else out[:, 2:]
         sigma = self.sigma_min + (self.sigma_max - self.sigma_min) * torch.sigmoid(raw_sigma)
         return mu, sigma
+
+
+def faithful_loss(mu: torch.Tensor, sigma: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+    """Faithful heteroscedastic loss of Stirn et al. (AISTATS 2023): MSE for mu plus the plain
+    NLL for sigma with mu detached. Use it with HeteroscedasticMLP(x, faithful=True).
+
+    The paper weights the squared error by 1/2; here it is the MSE of the warm-up and of
+    DeterministicMLP, so mu is trained exactly as they are. The two terms share no parameters.
+    """
+    return nn.functional.mse_loss(mu, target) + gaussian_nll_loss(mu.detach(), sigma, target)
 
 
 def gaussian_nll_loss(
