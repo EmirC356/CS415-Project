@@ -48,9 +48,10 @@ PRED_COLS = ["fold_id", "split_type", "seed", "model", "song_id", "mu_V", "mu_A"
 SEED = 415
 MARGIN = 0.02  # TOST margin on ΔR² (C4)
 P_RULE = 0.75  # P(A>B) decision rule
-# Split-half reliability of the listener SD, Spearman-Brown to 10 raters
-# (data/audit/audit_report.md: "raw" and "rater bias + scale removed"). Ceiling = sqrt.
-RELIABILITY = {"s": {"V": 0.000, "A": 0.044}, "s_adj": {"V": 0.211, "A": 0.125}}
+# Highest reachable correlation with the listener SD, √(split-half reliability to 10 raters), with a
+# clip-bootstrap 95 % CI (results/h2c.md; point values as in data/audit/audit_report.md).
+CEILING = {"s": {"V": "0.00 [0.00, 0.26]", "A": "0.21 [0.00, 0.33]"},
+           "s_adj": {"V": "0.46 [0.38, 0.51]", "A": "0.36 [0.26, 0.44]"}}
 REFERENCES_C1 = {"Cheuk 2020 (artist split not stated)": (0.32, 0.64),
                  "Castellon 2021 (artist-stratified MFCC)": (0.27, 0.48)}
 
@@ -62,6 +63,8 @@ def load(paths: list[Path], labels: Path, folds: Path) -> pd.DataFrame:
     lab = pd.read_csv(labels)
     extra = [c for c in ["s_V_adj", "s_A_adj", "n_raters"] if c in lab.columns]
     df = df.merge(lab[["song_id", *extra]], on="song_id", how="left", validate="many_to_one")
+    spread = [c for c in ["s_V", "s_A", "s_V_adj", "s_A_adj"] if c in df]
+    df[spread] = df[spread].round(6)  # float noise splits ties in s, so ranks would depend on the machine
     art = pd.read_csv(folds)[["song_id", "artist_norm"]]
     df = df.merge(art, on="song_id", how="left", validate="many_to_one")
     assert df["artist_norm"].notna().all(), "prediction ids missing from the fold file"
@@ -144,7 +147,7 @@ def coverage_curve(y, p, s, levels=(0.1, 0.2, 0.3, 0.4, 0.5, 0.6, 0.68, 0.7, 0.8
 def z_stats(y, p, s) -> dict:
     z = (y - p) / s
     return {"z_mean": float(z.mean()), "z_var": float(z.var(ddof=1)),
-            "P(|z|>2)": float(np.mean(np.abs(z) > 2)), "P(|z|>3)": float(np.mean(np.abs(z) > 3))}
+            "P(abs(z)>2)": float(np.mean(np.abs(z) > 2)), "P(abs(z)>3)": float(np.mean(np.abs(z) > 3))}
 
 
 def aurc(loss, score) -> float:
@@ -318,10 +321,10 @@ def spread_stats(g: pd.DataFrame, d: str, idx_list) -> dict:
         lo, hi = ci([stats.spearmanr(s[i], sv[i])[0] for i in idx_list])
         out[f"rho(sigma,{key})"] = rho
         out[f"rho(sigma,{key})_CI"] = f"[{lo:.3f}, {hi:.3f}]"
-        out[f"ceiling_{key}"] = float(np.sqrt(RELIABILITY[key][d]))
-        out[f"partial rho(sigma,{key} | mu, mu_hat)"] = partial_spearman_flex(s, sv, [y, p])
+        out[f"ceiling_{key}"] = CEILING[key][d]
+        out[f"partial rho(sigma,{key}) given mu, mu_hat"] = partial_spearman_flex(s, sv, [y, p])
         out[f"rho(abs_e,{key})"] = float(stats.spearmanr(e, sv)[0])
-        out[f"partial rho(sigma,{key} | abs_e)"] = partial_spearman(s, sv, e)
+        out[f"partial rho(sigma,{key}) given abs_e"] = partial_spearman(s, sv, e)
     if "n_raters" in g:
         out["rho(sigma, s/sqrt(n))"] = float(stats.spearmanr(s, g[f"s_{d}"] / np.sqrt(g["n_raters"]))[0])
     return out
@@ -371,12 +374,27 @@ def const_sigma_nll(g: pd.DataFrame, d: str, val: pd.DataFrame | None = None) ->
     return pd.Series(out)
 
 
+def member_var(g: pd.DataFrame, d: str) -> np.ndarray:
+    """Learned variance: σ̂² without the seed-ensemble variance."""
+    ens = g[f"ens_var_{d}"].fillna(0).to_numpy() if f"ens_var_{d}" in g else 0
+    return g[f"sigma_{d}"].to_numpy(dtype=float) ** 2 - ens
+
+
+def learns_sigma(g: pd.DataFrame) -> bool:
+    """False for constant-σ models, whose variance only differs between folds."""
+    return any(not np.allclose(v, v.groupby(g["fold_id"]).transform("mean"))
+               for v in (pd.Series(member_var(g, d), index=g.index) for d in DIMS))
+
+
 def sigma_decomposition(g: pd.DataFrame, d: str) -> dict:
-    """Descriptive OLS of σ̂² on standardised s²/n, seed-ensemble variance and |μ̂|."""
-    cols = {"s2/n": (g[f"s_{d}"] ** 2 / g["n_raters"]).to_numpy(), "|mu_hat|": np.abs(g[f"mu_{d}"].to_numpy())}
+    """Descriptive OLS of the mean member variance on standardised s²/n, seed-ensemble variance and |μ̂|.
+
+    The ensemble σ̂² contains the ensemble variance, so it cannot be the target; that share is reported on its own.
+    """
+    cols = {"s2/n": (g[f"s_{d}"] ** 2 / g["n_raters"]).to_numpy(), "abs_mu_hat": np.abs(g[f"mu_{d}"].to_numpy())}
     if f"ens_var_{d}" in g and g[f"ens_var_{d}"].notna().all():
         cols["ensemble var"] = g[f"ens_var_{d}"].to_numpy()
-    target = g[f"sigma_{d}"].to_numpy() ** 2
+    target = member_var(g, d)
     zs = lambda v: (v - v.mean()) / v.std()  # noqa: E731
     X = np.column_stack([zs(v) for v in cols.values()])
     t = zs(target)
@@ -387,7 +405,7 @@ def sigma_decomposition(g: pd.DataFrame, d: str) -> dict:
         return 1 - np.sum((t - Xs @ b) ** 2) / np.sum(t**2), b
 
     full, b = r2(X)
-    out = {"R2": full}
+    out = {"ensemble share of sigma^2": 1 - target.mean() / np.mean(g[f"sigma_{d}"] ** 2), "R2": full}
     for j, name in enumerate(cols):
         out[f"beta[{name}]"] = b[j + 1]
         out[f"unique R2[{name}]"] = full - r2(np.delete(X, j, axis=1))[0]
@@ -509,7 +527,7 @@ def criteria_report(res: dict, cfg: dict) -> str:
                     diff = (f["AURC_sigma"] - f["AURC_abs_mu"]).to_numpy() if "AURC_sigma" in f else None
                     pb, lo, hi = p_better(diff, False, 2000, np.random.default_rng(SEED))
                     ok &= pb >= P_RULE
-                    line = (f"{d}: AURC σ {st[k][d]['AURC_sigma'][0]:.4f} vs |μ̂| {st[k][d]['AURC_abs_mu'][0]:.4f}; "
+                    line = (f"{d}: AURC σ {st[k][d]['AURC_sigma'][0]:.4f} vs abs(μ̂) {st[k][d]['AURC_abs_mu'][0]:.4f}; "
                             f"P(σ better) = {pb:.2f} [{lo:.2f}, {hi:.2f}]")
                 ev.append(line)
             status = "met" if ok else "not met"
@@ -646,15 +664,17 @@ def main() -> None:
             L += ["## Listener SD s and the σ decomposition", "",
                   "Skipped (`--no-spread`): these analyses need s, s_adj and n from the label file of record.", ""]
         else:
-            sp = [{"run": name(k), "dim": d, **spread_stats(runs[k], d, idx_list)} for k in sig_runs for d in DIMS]
-            dec = [{"run": name(k), "dim": d, **sigma_decomposition(runs[k], d)} for k in sig_runs for d in DIMS]
+            learned = [k for k in sig_runs if learns_sigma(runs[k])]
+            sp = [{"run": name(k), "dim": d, **spread_stats(runs[k], d, idx_list)} for k in learned for d in DIMS]
+            dec = [{"run": name(k), "dim": d, **sigma_decomposition(runs[k], d)} for k in learned for d in DIMS]
             L += ["## σ and the listener SD s (descriptive)", "",
-                  "Ceiling = √(split-half reliability of s) from data/audit/audit_report.md. The partial ρ on μ, μ̂ "
+                  "Ceiling = √(split-half reliability of s) with a clip-bootstrap 95 % CI (results/h2c.md). Constant-σ models are left out. The partial ρ on μ, μ̂ "
                   "residualises ranks on cubic polynomials in μ and μ̂.", "",
                   pd.DataFrame(sp).to_markdown(index=False, floatfmt=".3f"), "",
                   "## σ decomposition (descriptive)", "",
-                  "OLS of standardised σ̂² on standardised s²/n (label noise), seed-ensemble variance (epistemic; "
-                  "ensembles only) and |μ̂| (distance from the centre). `unique R2` is the drop in R² without that term.",
+                  "OLS of the standardised mean member variance on standardised s²/n (label noise), seed-ensemble variance (epistemic; "
+                  "ensembles only) and |μ̂| (distance from the centre). `unique R2` is the drop in R² without that term. "
+                  "The ensemble σ̂² is mean member variance + ensemble variance; the second part is given as its own share.",
                   "", pd.DataFrame(dec).to_markdown(index=False, floatfmt=".3f"), ""]
 
     shown = [(a, b) for a, b in compare if (a, b) in map(tuple, args.compare)]

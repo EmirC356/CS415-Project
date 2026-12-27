@@ -121,6 +121,30 @@ def test_const_sigma_with_own_validation_predictions():
         assert np.isclose(nll[f], np.mean(0.5 * np.log(2 * np.pi * s2) + 0.5 * e**2 / s2))
 
 
+def _assert_tables_render(text: str) -> None:
+    """Every row of a markdown table has as many cells as its header (a stray "|" breaks it on GitHub)."""
+    width = None
+    for ln in text.splitlines():
+        width = (width or ln.count("|")) if ln.startswith("|") else None
+        assert width is None or ln.count("|") == width, ln
+
+
+def test_decomposition_targets_the_learned_variance():
+    rng = np.random.default_rng(5)
+    n = 2000
+    ens, s2 = rng.uniform(0, 0.02, n), rng.uniform(0.5, 1.5, n)
+    learned = 0.02 + 0.03 * s2
+    g = pd.DataFrame({"fold_id": np.arange(n) % 10, "s_V": np.sqrt(s2), "s_A": np.sqrt(s2), "n_raters": 10,
+                      "mu_V": rng.normal(size=n), "ens_var_V": ens, "sigma_V": np.sqrt(learned + ens),
+                      "ens_var_A": ens, "sigma_A": np.sqrt(learned + ens)})
+    out = v2.sigma_decomposition(g, "V")
+    assert out["unique R2[s2/n]"] > 0.95 and abs(out["unique R2[ensemble var]"]) < 0.01
+    assert np.isclose(out["ensemble share of sigma^2"], ens.mean() / (learned + ens).mean())
+    assert v2.learns_sigma(g)
+    const = (0.1 + 0.01 * g["fold_id"]) ** 2
+    assert not v2.learns_sigma(g.assign(sigma_V=np.sqrt(const + ens), sigma_A=np.sqrt(const + ens)))
+
+
 def _fake_project(tmp: Path, rng) -> tuple[Path, Path, list[Path]]:
     n = 400
     ids = np.arange(2, 2 + n)
@@ -158,6 +182,8 @@ def test_end_to_end_is_deterministic(tmp_path):
         subprocess.run(cmd, check=True, capture_output=True)
         outs.append((out.read_text(encoding="utf-8"), crit.read_text(encoding="utf-8")))
     assert outs[0] == outs[1]
+    for text in outs[0]:
+        _assert_tables_render(text)
     text = outs[0][0]
     assert "het_ens3 (artist)" in text and "σ decomposition" in text
     t = [ln for ln in text.splitlines() if ln.startswith("| base_ridge") and "| R2 " in ln]
@@ -182,6 +208,7 @@ def test_criteria_c4_and_c5_run_with_default_names(tmp_path):
            "--folds", str(folds), "--out", str(tmp_path / "m.md"), "--criteria", str(crit),
            "--n-boot", "100", "--n-sim", "20", "--no-spread"]
     subprocess.run(cmd, check=True, capture_output=True)
+    _assert_tables_render(crit.read_text(encoding="utf-8"))
     lines = crit.read_text(encoding="utf-8").splitlines()
     c4 = [ln for ln in lines if ln.startswith("| C4 ")]
     c5 = [ln for ln in lines if ln.startswith("| C5 ") and "opensmile_hetero_b0.5_ens5" in ln]
