@@ -69,4 +69,5 @@ If the artist field is missing or unusable, group by `song_id` instead and recor
 
 **Rules:**
 - Write only test-fold predictions. Each clip appears once per (model, split_type, seed).
+- `src/train.py` also writes `results/predictions/val/<same file name>`: each fold model's predictions on its own validation fold, same columns. There `fold_id` is the fold model (its test fold *k*), so the clips are those of fold (*k*+1) mod 10. Used only for the constant-σ reference in C5.
 - Selected hyperparameters and layers go in a sidecar file, `<same name>.json`.
