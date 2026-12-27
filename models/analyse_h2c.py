@@ -25,7 +25,6 @@ FLOOR = 0.2
 P_RULE = 0.75
 SEED = 415
 LOG_SD = 0.20           # clip-specific log-sd of the variance in the detection check
-RELIABILITY = {"raw": {"V": 0.000, "A": 0.044}, "adj": {"V": 0.211, "A": 0.125}}
 RAW, ADJ, MEAN, RATER, B05, B0 = 0, 1, 0, 1, 0, 1
 
 
@@ -107,6 +106,26 @@ def boot_rho(x, y, groups, n=2000) -> tuple[float, float, float]:
     return float(rho(np.arange(len(x)))), *(float(q) for q in np.percentile(b, [2.5, 97.5]))
 
 
+def sd_ceiling(X, splits=100, boots=300) -> tuple[float, float, float]:
+    """Highest reachable correlation with a clip's rating sd, sqrt(split-half reliability), with a
+    clip-bootstrap 95 % CI. X: (clips, 10) ratings; negative reliabilities count as 0."""
+    rng = np.random.default_rng(SEED)
+    n, half = len(X), X.shape[1] // 2
+    S = []
+    for _ in range(splits):
+        Y = rng.permuted(X, axis=1)
+        S.append((Y[:, :half].std(1, ddof=1), Y[:, half:].std(1, ddof=1)))
+    S = np.array(S)
+
+    def ceil(i):
+        x = S[:, :, i] - S[:, :, i].mean(2, keepdims=True)
+        r = ((x[:, 0] * x[:, 1]).sum(1) / np.sqrt((x[:, 0] ** 2).sum(1) * (x[:, 1] ** 2).sum(1))).mean()
+        return np.sqrt(max(0.0, 2 * r / (1 + r)))
+
+    b = [ceil(rng.integers(0, n, n)) for _ in range(boots)]
+    return float(ceil(np.arange(n))), *(float(q) for q in np.percentile(b, [2.5, 97.5]))
+
+
 # --------------------------------------------------------------------- analysis
 def h2c2(H, rating: int, beta: int, extra=None) -> dict:
     """Per fold and dimension: gain, g, floored share, the spread d and the reference r."""
@@ -153,6 +172,7 @@ def detection(H, res, shares=(0.0, 0.25, 0.5, 1.0), n_sim=400) -> pd.DataFrame:
 
 
 def main() -> None:
+    from audit_deam import adjust_raters
     from train_h2c import load_ratings
     ap = argparse.ArgumentParser()
     ap.add_argument("--heads", type=Path, default=ROOT / "cache/h2c/heads.npz")
@@ -229,7 +249,13 @@ def main() -> None:
         L.append(f"| {dim} | " + " | ".join(f"{x:.0%}" for x in det[det["dim"] == dim].sort_values("r")["fires"]) + " |")
 
     # descriptive
+    ceilings = {}
+    for rn, q in (("raw", rr), ("adj", adjust_raters(rr, scale=True))):
+        q = q[q.groupby("song_id")["V"].transform("size") == 10].sort_values("song_id", kind="stable")
+        for dim in "VA":
+            ceilings[rn, dim] = "{:.2f} [{:.2f}, {:.2f}]".format(*sd_ceiling(q[dim].to_numpy(float).reshape(-1, 10)))
     L += ["", "## Descriptive (β = 0.5)", "",
+          "Ceiling = highest reachable correlation with s, from its split-half reliability; the brackets are 95 % CIs.", "",
           "| ratings | dim | mean of σ_rater² − σ_mean² | expected s²·(1 − 1/n) | ρ(σ_rater, s) | ρ(σ_mean, s) | ρ(difference, s) | ceiling |",
           "|---|---|---|---|---|---|---|---|"]
     for r, rn in ((RAW, "raw"), (ADJ, "adj")):
@@ -240,7 +266,7 @@ def main() -> None:
             d = var[RATER][:, j] - var[MEAN][:, j]
             c = " | ".join("{:.3f} [{:.3f}, {:.3f}]".format(*boot_rho(x, s, artist))
                            for x in (var[RATER][:, j], var[MEAN][:, j], d))
-            L.append(f"| {rn} | {dim} | {d.mean():.4f} | {v[:, j].mean():.4f} | {c} | {np.sqrt(RELIABILITY[rn][dim]):.2f} |")
+            L.append(f"| {rn} | {dim} | {d.mean():.4f} | {v[:, j].mean():.4f} | {c} | {ceilings[rn, dim]} |")
     L += ["", "| ratings | dim | ρ(σ_rater, σ_mean) | seed-to-seed ρ of σ_rater | of σ_mean | R² of the mean, σ_mean head | σ_rater head "
           "| best epoch, mean / rater | σ near a bound, mean / rater |", "|---|---|---|---|---|---|---|---|---|"]
     for r, rn in ((RAW, "raw"), (ADJ, "adj")):

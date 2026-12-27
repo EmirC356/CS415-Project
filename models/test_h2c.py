@@ -138,3 +138,14 @@ def test_wilcoxon_and_ties():
     assert a.wilcoxon_greater(np.zeros(10)) == 1.0
     assert a.p_better(np.zeros(10)) == 0.5
     np.testing.assert_allclose(a.holm([0.03, 0.02]), [0.04, 0.04])
+
+
+def test_ceiling_interval_covers_known_reliability():
+    n, k = 1500, 10
+    same = RNG.normal(size=(n, k))                                   # every clip has the same spread
+    differ = same * np.exp(0.5 * RNG.normal(size=n))[:, None]
+    lo = a.sd_ceiling(same, splits=20, boots=100)
+    hi = a.sd_ceiling(differ, splits=20, boots=100)
+    assert lo[1] == 0.0 and lo[2] < 0.4
+    true = np.corrcoef(differ.std(1, ddof=1), (RNG.normal(size=(n, k)) * (differ / same)).std(1, ddof=1))[0, 1] ** 0.5
+    assert hi[1] - 0.02 <= true <= hi[2] + 0.02

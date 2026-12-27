@@ -38,9 +38,11 @@ also tells which clips divide listeners beyond what the predicted mean implies; 
 - Individual σ values are only moderately reproducible between seeds (ρ 0.5-0.6 for σ_rater, 0.2-0.3 for σ_mean). A low correlation
   between the two σ is therefore no evidence that they measure different things.
 
-**A correction for the report.** With raw s, ρ(σ_rater, s) is 0.21 [0.16, 0.26] for valence, above the "ceiling" of 0.00. A real ceiling cannot be
-exceeded, so the point estimate of the raw reliability (0.00) is too low. Its interval, about [-0.06, 0.07], allows a ceiling of up to about 0.26. The ceiling for raw s
-should be given as a range, not as 0.00.
+**A correction for the report.** With raw s, ρ(σ_rater, s) is 0.21 [0.16, 0.26] for valence, although the ceiling was quoted as 0.00. That was only the point
+estimate: its 95 % interval is [0.00, 0.26] (arousal: 0.21 [0.00, 0.33]). The ceiling for raw s should be given as a range, as the table now does.
+
+**Comparing R² with the MERT runs of #11.** H2c chooses the MERT layer per fold on validation data (layers 4-8); the runs of #11 use layer 7
+throughout. Say so if their R² are shown side by side.
 
 **Together with H2b.** Both tests ask for clip-level disagreement beyond the mean, one from the embedding and one from trained heads. Neither finds
 reliable evidence, both lean slightly positive, and both have little power for weak effects.
