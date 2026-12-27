@@ -2,7 +2,7 @@
 
 This is the CS415 (Intro to Deep Learning, Fall 2026–27) group project of Can Yüzbey, Cem Özkul, Efe Kumru and Emir Ceylan.
 
-**Task.** We predict static valence and arousal for the 1,744 45-second DEAM clips from 2013–2014. We use frozen pretrained audio encoders (MERT-v1-95M first, PANNs later) and compare them with an openSMILE baseline. A heteroscedastic regression head predicts an uncertainty σ for each clip.
+**Task.** We predict static valence and arousal for the 1,744 45-second DEAM clips from 2013–2014. We use frozen pretrained audio encoders (MERT-v1-95M and PANNs CNN14) and compare them with an openSMILE baseline. A heteroscedastic regression head predicts an uncertainty σ for each clip.
 
 **What σ means in this project:**
 
@@ -10,16 +10,14 @@ This is the CS415 (Intro to Deep Learning, Fall 2026–27) group project of Can 
 
 The full research framework (hypotheses, criteria, protocol, roles) is in [`docs/framework.md`](docs/framework.md).
 
-## Progress report scope (due 2026-11-22)
+## Scope of the final report (due 2026-12-31)
 
-The order follows the instructor's feedback:
+1. **Data and splits:** the 2013 label fix, artist identifiers, and zero artist overlap across folds.
+2. **Encoders with the same ridge head:** openSMILE, MERT and PANNs. RMSE, R², CCC and Pearson are reported separately for valence and arousal.
+3. **Heteroscedastic head** on openSMILE and MERT: accuracy against an MSE twin, calibration, and ranking of errors, with the loss of Stirn et al. (2023) as a secondary condition.
+4. **What σ and listener disagreement contain:** the layer probe on the listener std (H2b) and the head trained on individual ratings (H2c).
 
-1. Data and split integrity: annotations, artist identifiers, and zero artist overlap across folds.
-2. openSMILE baseline (ridge and SVR).
-3. Frozen MERT with a simple head (ridge, then MLP), compared with openSMILE **using the same head**. RMSE, R², CCC and Pearson are reported separately for valence and arousal.
-4. Heteroscedastic head: calibration, correlation of σ with the actual error, and a descriptive relation to annotator std. Variance stability diagnostics are logged.
-
-Deferred until after the report: PANNs, randomly initialised MERT, the layer probe (H2b) and LP-FT.
+The criteria C1–C7 are defined in [`docs/framework.md`](docs/framework.md) §4.4. Results are in [`results/`](results/). Open tasks per person are in [issue 14](https://github.com/EmirC356/CS415-Project/issues/14).
 
 ## Repository layout
 
@@ -70,4 +68,4 @@ Then follow [`data/README.md`](data/README.md) to download DEAM.
 
 > **Not the contract protocol.** The prototype files are `outputs/`, the root `splits.csv`, `analysis_report.ipynb`, `src/make_splits.py` and the prototype `src/evaluate.py` / `src/visualize.py` (`GroupKFold`, seed 42, uncorrected labels). Their numbers are **not comparable** to the contract protocol in [`docs/contracts.md`](docs/contracts.md) and must not be cited in the report.
 >
-> `src/train.py`, `src/data.py` and `src/models.py` are being updated to the contract protocol on branch `cem/hetero-corrected-labels`; the report's heteroscedastic results come from that version.
+> `src/train.py`, `src/data.py` and `src/models.py` follow the contract protocol. Run the training from the repo root with `python -m src.train`.
