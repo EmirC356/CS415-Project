@@ -32,3 +32,17 @@ openSMILE comes first in the report, because C4 is defined there. MERT is a seco
 
 The openSMILE results for C4 and C5, and R², coverage and NLL of the β heads on MERT. No verdict of C4 or C5 changes, whatever this condition shows.
 All results are reported, including unfavourable ones.
+
+## Post hoc addition, 2026-12-29: MSE twin with a matching head
+
+Written after the results above and after the review of #18, before these runs. The review found that `HeteroscedasticMLP` and `DeterministicMLP`
+start from different output layers (Xavier with zero bias against the PyTorch default, whose weights are about 2.4 times smaller), and that on MERT
+this explains the gap between Stirn and the twin. openSMILE, where C4 is defined, was not tested.
+
+- **Runs:** `*_deterministic_mlp_hinit` (`--head-init hetero`) on openSMILE and MERT, and `opensmile_deterministic_mlp_hinit_clip`, which also clips
+  gradients at 5 like the heteroscedastic runs. Seeds 0-4, nothing else changes. The stopping rule stays that of the twin (validation MSE from epoch 1).
+- **Evaluation:** pooled ΔR² of β = 0.5, β = 0 and Stirn against the matched twin, and of the matched twin against the default twin, with the interval and
+  margin of C4. `hinit` is the comparison to report; `hinit_clip` only checks whether clipping matters.
+- **Reading, fixed now:** if a head is equivalent to or better than the matched twin, its gap to the default twin is attributed to the initialisation and not
+  to the loss. If the gap stays, the loss or the stopping rule remains a possible cause. If the interval crosses the margin, it is inconclusive.
+- The C4 verdict stays as it is, because its rule and its twin were fixed in advance.

@@ -6,7 +6,7 @@ import pytest
 import torch
 from torch.utils.data import DataLoader, TensorDataset
 
-from src.models import HeteroscedasticMLP, faithful_loss, gaussian_nll_loss
+from src.models import DeterministicMLP, HeteroscedasticMLP, faithful_loss, gaussian_nll_loss
 from src.train import train_epoch_heteroscedastic
 
 
@@ -53,3 +53,12 @@ def test_faithful_forward_gives_the_same_values():
     net = HeteroscedasticMLP(6, 16, 0.0)
     for p, q in zip(net(x), net(x, faithful=True)):
         torch.testing.assert_close(p, q)
+
+
+def test_matched_twin_starts_like_the_heteroscedastic_head():
+    torch.manual_seed(0)
+    spread = lambda net: net.head.weight[:2].detach().std().item()  # noqa: E731
+    hetero, matched, default = HeteroscedasticMLP(64, 128), DeterministicMLP(64, 128, head_init="hetero"), DeterministicMLP(64, 128)
+    assert spread(matched) == pytest.approx(spread(hetero), rel=0.15)
+    assert spread(matched) > 2 * spread(default)
+    assert matched.head.weight.requires_grad and matched.head.bias.abs().max() == 0
