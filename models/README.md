@@ -11,6 +11,8 @@ Every model reads the fold file plus one cache and writes one prediction file pe
 | `mert_mlp` | MERT | One hidden layer (512), MSE loss |
 | `opensmile_mlp` | openSMILE | Same head, used for the same-head comparison (C2) |
 | `*_hetero_b0.5`, `*_hetero_b0` | Same inputs | μ and σ heads with β-NLL. β = 0.5 is primary; β = 0 is plain NLL. |
+| `*_hetero_stirn` | Same inputs | Same network, faithful loss of Stirn et al. (`--faithful`). See `results/stirn.md`. |
+| `*_deterministic_mlp` | Same inputs | MSE twin: the network without the σ outputs. `_hinit` starts its head like the heteroscedastic MLP, `_clip` also clips gradients at 5. |
 | `*_homo` | Same μ̂ | Constant σ fitted on **validation** residuals |
 
 ## Variance stability (heteroscedastic head)
