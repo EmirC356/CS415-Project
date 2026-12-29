@@ -44,6 +44,7 @@ from src.models import (
     DeterministicMLP,
     HeteroscedasticMLP,
     RidgeBaseline,
+    faithful_loss,
     gaussian_nll_loss,
 )
 
@@ -68,6 +69,15 @@ def fold_roles_for(fold: pd.Series | np.ndarray, k: int, n_splits: int = N_SPLIT
     return fold_roles(fold, k, n_splits=n_splits)
 
 
+def clip_grads_faithful(model: HeteroscedasticMLP, max_norm: float) -> None:
+    """Clip the gradients of the mean and of sigma separately: one joint norm would let sigma change the mean's steps."""
+    w, b = model.head.weight.grad, model.head.bias.grad
+    for part in ([p.grad for p in model.backbone.parameters()] + [w[:2], b[:2]], [w[2:], b[2:]]):
+        norm = torch.linalg.vector_norm(torch.stack([torch.linalg.vector_norm(g) for g in part]))
+        for g in part:
+            g.mul_(torch.clamp(max_norm / (norm + 1e-6), max=1.0))
+
+
 def train_epoch_heteroscedastic(
     model: HeteroscedasticMLP,
     loader: DataLoader,
@@ -75,6 +85,7 @@ def train_epoch_heteroscedastic(
     device: torch.device,
     stage: str = "warmup",  # "warmup" or "nll"
     beta: float = 0.0,
+    faithful: bool = False,
 ) -> float:
     """Train HeteroscedasticMLP for one epoch."""
     model.train()
@@ -86,17 +97,22 @@ def train_epoch_heteroscedastic(
         batch_y = batch_y.to(device)
 
         optimizer.zero_grad()
-        mu, sigma = model(batch_x)
+        mu, sigma = model(batch_x, faithful=faithful)
 
         if stage == "warmup":
             # Stage 1: Warmup on mu only with MSE
             loss = F.mse_loss(mu, batch_y)
+        elif faithful:
+            loss = faithful_loss(mu, sigma, batch_y)
         else:
             # Stage 2: Gaussian NLL
             loss = gaussian_nll_loss(mu, sigma, batch_y, reduction="mean", beta=beta)
 
         loss.backward()
-        torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=5.0)
+        if faithful and stage != "warmup":
+            clip_grads_faithful(model, max_norm=5.0)
+        else:
+            torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=5.0)
         optimizer.step()
 
         total_loss += loss.item() * batch_x.size(0)
@@ -197,13 +213,14 @@ def train_fold_heteroscedastic(
     batch_size: int = 32,
     device: torch.device = torch.device("cpu"),
     beta: float = 0.5,
+    faithful: bool = False,
     sigma_min: float = 0.01,
     sigma_max_factor: float = 2.0,
 ) -> Tuple[np.ndarray, np.ndarray, List[Dict[str, float]], Dict[str, float], Tuple[np.ndarray, np.ndarray]]:
     """Train HeteroscedasticMLP on 8 training folds, validate on 1 fold, evaluate on test fold.
 
     sigma is bounded to [sigma_min, sigma_max_factor * sd(y_train)] per dimension.
-    Stage 2 minimises the beta-NLL; early stopping and model selection use the plain
+    Stage 2 minimises the beta-NLL, or the faithful loss of Stirn et al. (then beta is unused); early stopping and model selection use the plain
     validation NLL (beta = 0). Returns (mu, sigma, per-epoch logs, final stability stats,
     (validation mu, validation sigma)).
     """
@@ -252,7 +269,7 @@ def train_fold_heteroscedastic(
     patience_counter = 0
 
     for epoch in range(epochs_warmup + 1, epochs_warmup + epochs_nll + 1):
-        train_loss = train_epoch_heteroscedastic(model, train_loader, optimizer, device, stage="nll", beta=beta)
+        train_loss = train_epoch_heteroscedastic(model, train_loader, optimizer, device, stage="nll", beta=beta, faithful=faithful)
         val_nll, val_mse, sigma_stats = evaluate_heteroscedastic(model, val_loader, device)
 
         log_entry = {
@@ -320,6 +337,8 @@ def train_fold_deterministic_mlp(
     weight_decay: float = 1e-4,
     batch_size: int = 32,
     device: torch.device = torch.device("cpu"),
+    head_init: str = "default",
+    clip_grad: Optional[float] = None,
 ) -> Tuple[np.ndarray, np.ndarray, List[Dict[str, float]], Tuple[np.ndarray, np.ndarray]]:
     """Train DeterministicMLP on 8 training folds, early-stop on val fold, evaluate on test fold."""
     if X_test is None:
@@ -332,7 +351,7 @@ def train_fold_deterministic_mlp(
     val_loader = DataLoader(val_dataset, batch_size=batch_size, shuffle=False)
 
     in_features = X_train.shape[1]
-    model = DeterministicMLP(in_features=in_features, hidden_dim=hidden_dim, dropout=dropout).to(device)
+    model = DeterministicMLP(in_features=in_features, hidden_dim=hidden_dim, dropout=dropout, head_init=head_init).to(device)
     optimizer = torch.optim.AdamW(model.parameters(), lr=lr, weight_decay=weight_decay)
 
     best_val_mse = float("inf")
@@ -349,6 +368,8 @@ def train_fold_deterministic_mlp(
             preds = model(bx)
             loss = F.mse_loss(preds, by)
             loss.backward()
+            if clip_grad is not None:
+                torch.nn.utils.clip_grad_norm_(model.parameters(), max_norm=clip_grad)
             optimizer.step()
             train_loss += loss.item() * bx.size(0)
         train_loss /= len(train_dataset)
@@ -410,8 +431,13 @@ def run_cross_validation(
     mert_layer: int = 7,
     mert_pool: str = "mean",
     beta: float = 0.5,
+    faithful: bool = False,
+    head_init: str = "default",
+    clip_grad: Optional[float] = None,
 ) -> pd.DataFrame:
     """Run full 10-fold cross-validation pipeline with 80/10/10 split."""
+    if model_type != "deterministic_mlp" and (head_init != "default" or clip_grad is not None):
+        raise ValueError("head_init and clip_grad only apply to the deterministic MLP")
     set_seed(seed)
 
     split_type = Path(splits_path).stem.removeprefix("folds_") if splits_path else "artist"
@@ -460,10 +486,10 @@ def run_cross_validation(
     stability_rows = []
     # Contract model name, e.g. opensmile_hetero_b0.5 (beta in the name so runs do not overwrite each other)
     if model_type == "heteroscedastic_mlp":
-        run_tag = f"hetero_b{beta:g}"
-        file_tag = f"heteroscedastic_mlp_b{beta:g}"
+        loss_tag = "stirn" if faithful else f"b{beta:g}"
+        run_tag, file_tag = f"hetero_{loss_tag}", f"heteroscedastic_mlp_{loss_tag}"
     else:
-        run_tag = file_tag = model_type
+        run_tag = file_tag = model_type + ("_hinit" if head_init == "hetero" else "") + ("_clip" if clip_grad is not None else "")
     model_name = f"{feature_type}_{run_tag}"
 
     os.makedirs("outputs", exist_ok=True)
@@ -510,6 +536,7 @@ def run_cross_validation(
                 batch_size=batch_size,
                 device=device,
                 beta=beta,
+                faithful=faithful,
             )
             all_sigma_logs.extend(logs)
             stability_rows.append(final)
@@ -530,6 +557,8 @@ def run_cross_validation(
                 weight_decay=weight_decay,
                 batch_size=batch_size,
                 device=device,
+                head_init=head_init,
+                clip_grad=clip_grad,
             )
 
         elif model_type == "ridge":
@@ -619,10 +648,13 @@ def run_cross_validation(
                 "dropout": dropout,
             }
         )
+    if model_type == "deterministic_mlp":
+        sidecar_meta.update({"head_init": head_init, "clip_grad": clip_grad})
     if stability_rows:
         sidecar_meta.update(
             {
-                "beta": beta,
+                "beta": None if faithful else beta,
+                "loss": "faithful (Stirn et al. 2023)" if faithful else "beta-NLL",
                 "sigma_bounds": "sigma_min=0.01, sigma_max=2*sd(y_train) per dimension",
                 "early_stopping": "plain validation NLL (beta=0)",
                 "near_bound_definition": f"within {NEAR_BOUND_FRAC:.0%} of the sigma range of either bound",
@@ -663,6 +695,9 @@ def main():
     parser.add_argument("--dropout", type=float, default=0.2, help="Dropout rate (default: 0.2)")
     parser.add_argument("--seed", type=int, default=0, help="Random seed (default: 0, matches results/predictions naming)")
     parser.add_argument("--beta", type=float, default=0.5, help="beta of the beta-NLL (0 = plain NLL; default 0.5)")
+    parser.add_argument("--faithful", action="store_true", help="Train the heteroscedastic MLP with the loss of Stirn et al. 2023 instead of the beta-NLL")
+    parser.add_argument("--head-init", default="default", choices=["default", "hetero"], help="Head initialisation of the deterministic MLP; 'hetero' matches HeteroscedasticMLP")
+    parser.add_argument("--clip-grad", type=float, default=None, help="Gradient clipping norm of the deterministic MLP (default: no clipping; the heteroscedastic MLP uses 5)")
     parser.add_argument("--device", default="auto", help="Compute device ('auto', 'cuda', 'cpu')")
     parser.add_argument("--mert-dir", default="cache/mert95m", help="MERT cache dir (--features mert)")
     parser.add_argument("--mert-layer", type=int, default=7, help="MERT hidden state 0-12 to use (--features mert)")
@@ -688,6 +723,9 @@ def main():
         mert_layer=args.mert_layer,
         mert_pool=args.mert_pool,
         beta=args.beta,
+        faithful=args.faithful,
+        head_init=args.head_init,
+        clip_grad=args.clip_grad,
     )
 
 
