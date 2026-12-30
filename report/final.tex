@@ -52,7 +52,7 @@ model also predicts an uncertainty $\sigma$ for every clip, what does that $\sig
 easily confused, and an application that shows $\sigma$ to its users would need to know which one it is.
 
 Along the way we found and corrected two errors in the 2013 part of DEAM, which affect 744 of the 1{,}744 clips. We fixed our decision rules in writing before the
-main comparisons, and we also report the ones that were not met.
+main comparisons, and we also report the ones that were not met. The code includes a demo that runs the model on any song.
 
 %======================================================================
 \section{Related Work}
@@ -236,13 +236,16 @@ are to fine-tune MERT instead of keeping it frozen, to test on a second dataset,
 
 \appendices
 \section{Contributions}   % everybody checks their own line
-TODO
-\textbf{Efe Kumru:} the openSMILE features and the ridge and SVR baselines; finding and correcting the two errors in the 2013 data (swapped valence and arousal labels,
-features of the full song); the random-fold comparison; the PANNs experiments (ridge and heads with $\sigma$); the openSMILE probe for listener disagreement; most of the progress report; the introduction, the related work and the section on pretrained features.
+\textbf{Efe Kumru:} the openSMILE features and the ridge and SVR baselines; finding and correcting the two errors in the 2013 data (swapped valence and arousal ratings,
+features of the full song); the comparison with random folds; the PANNs experiments (ridge, the limit on extreme values, and 25 training runs of the heads under rules
+written in advance); the openSMILE probe for listener disagreement; the reproduction of the MERT results on a second computer; the live demo; most of the progress report; in this report
+the introduction, the related work, the paragraph on the data errors, the section on pretrained features, and drafts of the abstract and the conclusion.
 
 \textbf{Cem \"Ozkul:} the MLP heads with and without $\sigma$ ($\beta$-NLL, faithful loss, seed ensembles) and their runs on both feature sets; the matched-network
 experiment, following a finding by Can in review; the exact constant-$\sigma$ reference in the evaluation script; reviews of the training code and of the
 individual-ratings experiment; the sections on the heads, on the cost of $\sigma$ and on its use.
+
+TODO: Can, Emir
 
 % From the git history and issue #14; correct what is wrong, add report and video work.
 % - Can: data audit and label file, rater reliability, MERT, random-MERT and PANNs extraction, MERT ridge, probe (H2b), heads on
