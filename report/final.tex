@@ -157,9 +157,11 @@ An internal review then found that the two networks differ in more than the loss
 larger. We retrained ``MLP, MSE'' with equally large starting weights, and its own $R^2$ fell from $0.394$/$0.705$ to $0.365$/$0.676$. Against this matched
 network, $\beta=0.5$ is equivalent in both dimensions: $+0.005$ $[-0.009,0.019]$ and $+0.001$ $[-0.007,0.008]$. The starting weights explain the gap, not the loss.
 Because we looked for this after seeing the first result, it is a post hoc check, and the verdict of the original rule stays inconclusive.
+We therefore wrote the prediction down and tested it on PANNs, where none of these heads had been trained. It held: against the matched network, $\beta=0.5$ is equivalent,
+$+0.001$ $[-0.011,0.013]$ and $-0.002$ $[-0.010,0.006]$.
 
 The faithful loss serves as an ablation. If $\sigma$ disturbed the mean during training, shielding the mean should help. It does not: the faithful head is
-equivalent to the matched network on openSMILE ($+0.007$/$-0.005$) and on MERT ($-0.002$/$-0.002$), and it is no more accurate than $\beta=0$ on either (Table~\ref{tab:accuracy}).
+equivalent to the matched network on openSMILE ($+0.007$/$-0.005$) and on MERT ($-0.002$/$-0.002$), and it is no more accurate than $\beta=0$ on either (Table~\ref{tab:accuracy}). On PANNs it is slightly worse ($-0.021$/$-0.012$).
 We did not test whether the heads with $\sigma$ would also gain from smaller starting weights.
 
 \input{tables/tab_final_sigma}
@@ -185,6 +187,7 @@ the centre of the scale, as our criterion asked (Fig.~\ref{fig:sigma}b,\,c). For
 and $0.029$ instead of $0.037$ for arousal. Clip by clip the link is weak: the rank correlation between $\sigma$ and the absolute error is $0.11$--$0.17$ for the $\beta$ heads. That is
 close to what this $\sigma$ could reach, since it varies so little between clips that perfect calibration would give only about $0.15$--$0.17$. On the more
 accurate MERT heads the correlation drops to $0.06$--$0.10$. So $\sigma$ tells us how large the errors usually are, and only rarely which clip will be missed.
+PANNs gives the same picture: coverage is right, but for arousal the learned $\sigma$ beats the constant in only 4--5 of ten folds and misses our ranking criterion (7 of ten).
 
 \input{tables/tab_final_cases}
 
@@ -193,6 +196,7 @@ TODO
 % - Split-half reliability of the listener sd s: 0.00 / 0.04 raw, 0.21 / 0.13 rater-adjusted. [audit_report.md]
 % - Probe (H2b): MERT predicts the mean better than random MERT in 10/10 folds, but s beyond the mean only in 7/10 (V) and 6/10 (A)
 %   folds, Holm p = 0.275. Not supported. A signal worth 5 % of Var(s) would be found in only 50 % / 22 % of runs. [h2b_reading.md]
+% - openSMILE probe (descriptive): mean gain negative in both dimensions, no reliable evidence either. [results/h2b_opensmile.md]
 % - Two targets (H2c): the 95 % interval covers 60 % / 57 % of single ratings when trained on mean ratings, 95 % / 95 % when trained on
 %   individual ratings. This follows from the equations, so it is a check, not a finding. [h2c.md]
 % - Which clips divide listeners, beyond the mean: P = 0.75 in both dimensions, Holm p = 0.203. Not supported. [h2c.md]
@@ -223,7 +227,7 @@ are to fine-tune MERT instead of keeping it frozen, to test on a second dataset,
 \section{Contributions}   % everybody checks their own line
 TODO
 \textbf{Efe Kumru:} the openSMILE features and the ridge and SVR baselines; finding and correcting the two errors in the 2013 data (swapped valence and arousal labels,
-features of the full song); the random-fold comparison; the PANNs ridge experiment; most of the progress report; the introduction, the related work and the section on pretrained features.
+features of the full song); the random-fold comparison; the PANNs experiments (ridge and heads with $\sigma$); the openSMILE probe for listener disagreement; most of the progress report; the introduction, the related work and the section on pretrained features.
 
 \textbf{Cem \"Ozkul:} the MLP heads with and without $\sigma$ ($\beta$-NLL, faithful loss, seed ensembles) and their runs on both feature sets; the matched-network
 experiment, following a finding by Can in review; the exact constant-$\sigma$ reference in the evaluation script; reviews of the training code and of the
