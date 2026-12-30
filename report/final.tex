@@ -72,13 +72,30 @@ TODO
 % - Decisions: P(A>B) >= 0.75 over folds, artist-grouped bootstrap, Holm. Rules written before the runs. [framework 4.2, 4.4]
 
 \subsection{Features and Heads}   % proposed owner: Cem
-TODO
-% - openSMILE: 520-d. MERT: 5 s windows at 24 kHz, window mean.
-% - Ridge: layer and alpha chosen on validation, per fold and dimension. The MLPs on MERT use layer 7 throughout; write
-%   "fixed at layer 7, not selected on validation data" (Cem, PR #11).
-% - MLP: 128 hidden units, LayerNorm, GELU, dropout 0.2. sigma = s_min + (s_max - s_min) sigmoid(z), s_min = 0.01,
-%   s_max = 2 sd(y_train). 15 warm-up epochs with MSE, then beta-NLL (0.5 and 0) or the faithful loss. Early stopping on plain NLL.
-% - Ensemble of 5 seeds: variance = mean member variance + variance of the member means.
+Each clip becomes one feature vector that stays frozen. openSMILE~\cite{eyben2010} gives 520 hand-crafted statistics of pitch, loudness, spectrum and voice
+quality. MERT~\cite{li2024mert}, a transformer pretrained on music, gives 768 values per layer, which we average over 5\,s windows at 24\,kHz.
+
+Ridge regression and, on openSMILE, an SVR are the baselines. Ridge chooses its penalty, and on MERT also the layer, on the validation fold, separately for each
+fold and dimension. The MLPs on MERT use layer 7 throughout; it was fixed, not selected on validation data.
+
+The MLP has one hidden layer. For clip $i$ with standardised features $x_i$ it predicts, for valence and arousal, a mean and a standard deviation:
+\begin{align}
+h_i &= \mathrm{Drop}(\mathrm{GELU}(\mathrm{LN}(W_1x_i+b_1))),\quad h_i\in\mathbb{R}^{128},\\
+\hat\mu_i &= W_\mu h_i+b_\mu,\\
+\sigma_i &= \sigma_{\min}+(\sigma_{\max}-\sigma_{\min})\,\mathrm{sigmoid}(W_\sigma h_i+b_\sigma),
+\end{align}
+with dropout $0.2$, $\sigma_{\min}=0.01$ and $\sigma_{\max}$ twice the standard deviation of the training ratings. After 15 warm-up epochs with the squared error,
+it is trained with the $\beta$-NLL~\cite{seitzer2022},
+\begin{equation}
+\mathcal{L}_\beta=\tfrac12\lfloor\sigma_i^{2}\rfloor^{\beta}\big[\log\sigma_i^2+(\bar y_i-\hat\mu_i)^2/\sigma_i^2\big],
+\label{eq:beta}
+\end{equation}
+where $\bar y_i$ is the mean rating and $\lfloor\cdot\rfloor$ stops the gradient. With $\beta=0$ this is the Gaussian NLL, which lets the network pay less attention
+to a clip by calling it uncertain; $\beta=0.5$ weakens that. The faithful loss~\cite{stirn2023} removes it: $\hat\mu$ is trained with the squared error alone, and
+the gradient of $\sigma$ reaches neither $\hat\mu$ nor the hidden layer. ``MLP, MSE'' is the same network without $\sigma$.
+
+All MLPs use AdamW (learning rate $10^{-3}$, weight decay $10^{-4}$, batch size 32) and stop early on the validation fold, on the NLL if they have a $\sigma$ and on the
+squared error if not. We average five seeds~\cite{lakshminarayanan2017}; the variance of the ensemble is the mean of the five $\sigma^2$ plus the variance of the five $\hat\mu$.
 
 \subsection{What $\sigma$ Can Measure}   % proposed owner: Can
 TODO
@@ -102,34 +119,42 @@ TODO
 %   make_final_assets.py, otherwise do not mention PANNs as a result.
 
 \subsection{Does Learning $\sigma$ Cost Accuracy?}   % proposed owner: Cem; this is the ablation
-TODO
-% - Rule fixed beforehand (C4, openSMILE, beta = 0.5 against the MSE twin): dR2 -0.025, 90 % CI [-0.042, -0.009] V (inconclusive);
-%   -0.028 [-0.037, -0.021] A (different). C4 stays inconclusive. [criteria.md]
-% - Post hoc: with the same initialisation of the output layer, +0.005 [-0.009, 0.019] V, +0.001 [-0.007, 0.008] A, both equivalent.
-%   Do NOT write that the heteroscedastic loss costs accuracy. [stirn.md, section 4]
-% - The faithful loss is also equivalent to the matched twin, on both feature sets. [stirn.md, section 4]
+Our rule, fixed before the runs, compares $\beta=0.5$ with ``MLP, MSE'' on openSMILE and calls them equivalent if the 90\,\% bootstrap interval of $\Delta R^2$ lies
+within $\pm0.02$. By this rule $\sigma$ looks expensive: $-0.025$ $[-0.042,-0.009]$ for valence, which is inconclusive, and $-0.028$ $[-0.037,-0.021]$ for arousal,
+which is not equivalent.
+
+An internal review then found that the two networks differ in more than the loss. The output layer of the heads with $\sigma$ starts from weights about 2.4 times
+larger. We retrained ``MLP, MSE'' from the same larger weights, and its own $R^2$ fell from $0.394$/$0.705$ to $0.365$/$0.676$. Against this matched
+network, $\beta=0.5$ is equivalent in both dimensions: $+0.005$ $[-0.009,0.019]$ and $+0.001$ $[-0.007,0.008]$. The starting weights explain the gap, not the loss.
+Because we looked for this after seeing the first result, it is a post hoc check, and the verdict of the original rule stays inconclusive.
+
+The faithful loss serves as an ablation. If $\sigma$ disturbed the mean during training, shielding the mean should help. It does not: the faithful head is
+equivalent to the matched network on openSMILE ($+0.007$/$-0.005$) and on MERT ($-0.002$/$-0.002$), and it is no more accurate than $\beta=0$ on either (Table~\ref{tab:accuracy}).
+We did not test whether the heads with $\sigma$ would also gain from smaller starting weights.
 
 \input{tables/tab_final_sigma}
 
 \begin{figure*}[t]
 \centering
 \includegraphics[width=\textwidth]{fig_final_sigma}
-\caption{TODO}
-% Content: beta = 0 heads, 5-seed ensembles. (a) coverage of central intervals. (b, c) RMSE of the clips that are kept when
-% the least certain ones are dropped, ordered by sigma or by the distance of the prediction from the centre.
+\caption{Heads with $\beta=0$, 5-seed ensembles. (a) Share of clips inside the central intervals, against the nominal level. (b, c) RMSE of the clips that remain
+when the least certain ones are dropped, ordered by $\sigma$ or by the distance of the prediction from the centre of the scale.}
 \label{fig:sigma}
 \end{figure*}
 
 \subsection{Is $\sigma$ Useful?}   % proposed owner: Cem
-TODO
-% - Coverage is inside the bands for every head. [Table tab:sigma]
-% - C5 is NOT met: on openSMILE, the NLL beats a constant sigma in 9-10/10 folds for V but only 6-7/10 for A (rule: 75 %).
-%   This replaces the NLL argument of the progress report, which used another reference.
-% - C7 is met on openSMILE: sigma orders the errors better than the distance from the centre. rho(sigma,|e|) is small (0.11-0.17);
-%   a perfectly calibrated sigma with this little spread would only reach about 0.15-0.17. [metrics_v2.md]
-% - On MERT, rho(sigma,|e|) is 0.06-0.10 for the beta heads. C5 and C7 were defined on openSMILE only; call MERT descriptive.
-% - Parts of the learned variance, unique R2 of the seed-ensemble variance: openSMILE 0.000-0.019, MERT 0.030-0.122. Label noise s^2/n:
-%   at most 0.011. Most of sigma is not explained by these terms. [PR #9]
+On average, $\sigma$ has the right size. The 68\,\% intervals contain 65--70\,\% of the ratings and the 95\,\% intervals 92--96\,\%, for every head and both feature
+sets (Table~\ref{tab:sigma}, Fig.~\ref{fig:sigma}a).
+
+The harder question is whether a $\sigma$ per clip is better than one number for all clips. We required a lower NLL than a constant $\sigma$, estimated on the
+validation fold, in at least 75\,\% of the test folds for both dimensions. This is not met. On openSMILE the learned $\sigma$ wins 9--10 of 10 folds for valence with the two
+$\beta$ heads, but only 6--7 for arousal. On MERT, which we report descriptively because the rule was set for openSMILE, no head passes either.
+
+$\sigma$ does carry some information about which predictions to trust. On openSMILE it orders the errors better than the distance of the prediction from
+the centre of the scale, as our criterion asked (Fig.~\ref{fig:sigma}b,\,c). For $\beta=0$ the average squared error over all coverages is $0.036$ instead of $0.047$ for valence
+and $0.029$ instead of $0.037$ for arousal. Clip by clip the link is weak: the rank correlation between $\sigma$ and the absolute error is $0.11$--$0.17$ for the $\beta$ heads. That is
+close to what this $\sigma$ could reach, since it varies so little between clips that perfect calibration would give only about $0.15$--$0.17$. On the more
+accurate MERT heads the correlation drops to $0.06$--$0.10$. So $\sigma$ tells us how large the errors usually are, and only rarely which clip will be missed.
 
 \input{tables/tab_final_cases}
 
@@ -162,6 +187,10 @@ TODO
 \appendices
 \section{Contributions}   % everybody checks their own line
 TODO
+\textbf{Cem \"Ozkul:} the MLP heads with and without $\sigma$ ($\beta$-NLL, faithful loss, seed ensembles) and their runs on both feature sets; the matched-network
+experiment, following a finding by Can in review; the exact constant-$\sigma$ reference in the evaluation script; reviews of the training code and of the
+individual-ratings experiment; the sections on the heads, on the cost of $\sigma$ and on its use.
+
 % From the git history and issue #14; correct what is wrong, add report and video work.
 % - Can: data audit and label file, rater reliability, MERT, random-MERT and PANNs extraction, MERT ridge, probe (H2b), heads on
 %   individual ratings (H2c), reviews.
