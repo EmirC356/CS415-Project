@@ -31,6 +31,7 @@ LABELS, FOLDS, PRED = ROOT / "data/interim/labels_fixed.csv", ROOT / "splits/fol
 HEADS = [("ridge", "Ridge"), ("svr", "SVR"), ("deterministic_mlp", "MLP, MSE"),
          ("hetero_b0.5", r"MLP, $\beta{=}0.5$"), ("hetero_b0", r"MLP, $\beta{=}0$"), ("hetero_stirn", "MLP, faithful")]
 FEATURES = [("opensmile", "openSMILE"), ("mert", "MERT")]
+ACC_FEATURES = [FEATURES[0], ("panns", "PANNs"), FEATURES[1]]  # PANNs has a ridge head only (C2b)
 CASES = "mert_hetero_b0"
 N_BOOT = 1000
 COLOR = {"opensmile": "#2a78d6", "mert": "#eb6834"}
@@ -64,7 +65,7 @@ def table(name: str, caption: str, label: str, spec: str, head: str, rows: list[
 
 def accuracy_table(runs: dict, idx: list) -> None:
     rows = []
-    for f, fname in FEATURES:
+    for f, fname in ACC_FEATURES:
         for h, hname in HEADS:
             g = v.pooled_run(runs, f"{f}_{h}", "artist")
             if g is None:
@@ -187,7 +188,7 @@ def save(fig, name: str) -> None:
 
 
 def main() -> None:
-    paths = [p for f, _ in FEATURES for h, _ in HEADS for p in sorted(PRED.glob(f"{f}_{h}__artist*.csv"))]
+    paths = [p for f, _ in ACC_FEATURES for h, _ in HEADS for p in sorted(PRED.glob(f"{f}_{h}__artist*.csv"))]
     runs = v.run_table(v.add_ensembles(v.load(paths, LABELS, FOLDS)))
     val = v.load_val(paths, runs)
     idx = v.boot_indices(next(iter(runs.values()))["artist_norm"].to_numpy(), N_BOOT, np.random.default_rng(v.SEED))
