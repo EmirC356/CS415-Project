@@ -35,8 +35,8 @@ LAYER, SEEDS, MODEL = 7, range(5), "mert_hetero_b0"
 CLIP_SECONDS = 45
 
 
-def embed(path: Path, start: float | None, device: str) -> tuple[np.ndarray, float]:
-    """Mean of the layer-7 embedding over the 5 s windows of a 45 s excerpt (the middle one by default)."""
+def excerpt(path: Path, start: float | None) -> tuple[np.ndarray, float]:
+    """The 45 s the model listens to (the middle of the song by default) and where they start."""
     y = load_audio(path)
     seconds = len(y) / SR
     if start is None:
@@ -44,8 +44,31 @@ def embed(path: Path, start: float | None, device: str) -> tuple[np.ndarray, flo
     y = y[int(start * SR):]
     if seconds > CLIP_SECONDS + 1:
         y = y[: CLIP_SECONDS * SR]
+    return y, start
+
+
+def play(y: np.ndarray, seconds: float) -> None:
+    """Play the first seconds of the excerpt (macOS afplay or ffplay), with a short fade-out."""
+    import shutil
+    import subprocess
+    import tempfile
+
+    import soundfile as sf
+    player = ["afplay"] if shutil.which("afplay") else ["ffplay", "-nodisp", "-autoexit", "-loglevel", "quiet"]
+    if not shutil.which(player[0]):
+        return
+    y = y[: int(seconds * SR)].copy()
+    n = min(len(y), SR // 2)
+    y[len(y) - n:] *= np.linspace(1, 0, n)
+    with tempfile.NamedTemporaryFile(suffix=".wav") as f:
+        sf.write(f.name, y, SR)
+        subprocess.run([*player, f.name], check=False)
+
+
+def embed(y: np.ndarray, device: str) -> np.ndarray:
+    """Mean of the layer-7 embedding over the 5 s windows."""
     processor, model = build_model(False, 0, device)
-    return embed_clip(y, processor, model, device, 9)[:, LAYER].astype(np.float32).mean(axis=0), start
+    return embed_clip(y, processor, model, device, 9)[:, LAYER].astype(np.float32).mean(axis=0)
 
 
 def load_heads(weights: Path, use: list[int]) -> list:
@@ -113,6 +136,7 @@ def main() -> None:
     ap.add_argument("--start", type=float, help="start of the 45 s excerpt in seconds (default: the middle of the song)")
     ap.add_argument("--labels", type=Path, default=ROOT / "data/interim/labels_fixed.csv")
     ap.add_argument("--weights", type=Path, default=ROOT / "cache/demo_weights")
+    ap.add_argument("--play", type=float, default=0, metavar="S", help="play the first S seconds of what the model hears")
     ap.add_argument("--plot", type=Path, help="also save a picture of the valence-arousal plane")
     ap.add_argument("--device", default="mps" if torch.backends.mps.is_available() else "cuda" if torch.cuda.is_available() else "cpu")
     a = ap.parse_args()
@@ -130,16 +154,18 @@ def main() -> None:
         clip = int(a.song.stem) if int(a.song.stem) in set(folds["song_id"]) else None
     use = [int(folds.loc[folds["song_id"] == clip, "fold"].iloc[0])] if clip is not None else list(range(10))
 
-    x, start = embed(a.song, a.start, a.device)
-    mu, sigma = predict(x, load_heads(a.weights, use))
     true, title = None, a.song.stem
     if clip is not None:
         row = pd.read_csv(a.labels).set_index("song_id").loc[clip]
         true, title = row[["mu_V", "mu_A"]].to_numpy(float), f"{row['title']} ({row['artist_raw']})".replace("\t", "")
 
-    print(f"\n  INPUT    {a.song.name}   {title if clip is not None else f'45 s from {start:.0f} s'}")
+    y, start = excerpt(a.song, a.start)
+    print(f"\n  INPUT    {a.song.name}   {title if clip is not None else f'45 s from {start:.0f} s'}", flush=True)
+    if a.play > 0:
+        play(y, a.play)
     print(f"  MODEL    MERT layer {LAYER} + network with sigma, " + (f"5 seeds of fold {use[0]}, which never saw this artist" if clip is not None
-                                                                       else "5 seeds of all 10 folds"))
+                                                                       else "5 seeds of all 10 folds"), flush=True)
+    mu, sigma = predict(embed(y, a.device), load_heads(a.weights, use))
     print("\n  OUTPUT         value     ± σ      −1" + " " * 37 + "+1" + ("      listeners" if true is not None else ""))
     for j, name in enumerate(("Valence", "Arousal")):
         print(f"  {name}       {mu[j]:+.2f}    {sigma[j]:.2f}      {bar(mu[j], sigma[j], None if true is None else true[j])}"

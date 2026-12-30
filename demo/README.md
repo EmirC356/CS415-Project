@@ -3,6 +3,7 @@
 ```bash
 python demo/predict.py song.mp3 --plot song.png                       # any song, middle 45 s
 python demo/predict.py song.mp3 --start 30                            # another 45 s
+python demo/predict.py song.mp3 --play 4                              # play the first 4 s of what the model hears
 python demo/predict.py --clip 1296 --audio data/raw/DEAM_audio        # a DEAM clip, with the listeners' rating
 ```
 
