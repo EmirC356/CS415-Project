@@ -126,7 +126,7 @@ def cases_table(runs: dict) -> None:
     table("tab_final_cases", r"Best and worst clips of the MERT head with $\beta{=}0$: rated value / prediction $\pm\sigma$. "
           r"Error: distance in the valence--arousal plane.", "tab:cases", "llccc",
           r"Clip & Genre & Valence & Arousal & Error \\", rows, star=False,
-          size=r"\scriptsize\setlength{\tabcolsep}{1.5pt}")
+          size=r"\fontsize{6.5}{8}\selectfont\setlength{\tabcolsep}{1.5pt}")
 
 
 def sigma_figure(runs: dict) -> None:

@@ -52,7 +52,7 @@ model also predicts an uncertainty $\sigma$ for every clip, what does that $\sig
 easily confused, and an application that shows $\sigma$ to its users would need to know which one it is.
 
 Along the way we found and corrected two errors in the 2013 part of DEAM, which affect 744 of the 1{,}744 clips. We fixed our decision rules in writing before the
-main comparisons, and we also report the ones that were not met.
+main comparisons, and we also report the ones that were not met. The code includes a demo that runs the model on any song.
 
 %======================================================================
 \section{Related Work}
@@ -88,11 +88,15 @@ train the same head once on mean ratings and once on individual ratings.
 \subsection{Data and Protocol}   % proposed owner: Emir
 TODO
 % - 2013 (744) and 2014 (1,000) excerpts of 45 s; ratings mapped to [-1,1]; 898 artists. [main.tex, Data]
-% - Two defects in the 2013 part, both corrected: static V and A swapped (crossed correlations 0.96 / 0.95),
-%   openSMILE files cover the full song instead of the excerpt. [data/audit/va_swap_report.md, main.tex]
-%   fig_va_swap shows the swap in one column, if there is space.
+% - The two defects in the 2013 part are written out below (Efe).
 % - Artist-grouped, quadrant-stratified 10 folds; fold k tests, fold k+1 validates, 8 train.
 % - Decisions: P(A>B) >= 0.75 over folds, artist-grouped bootstrap, Holm. Rules written before the runs. [framework 4.2, 4.4]
+
+We found two errors in the 2013 part and corrected both. First, valence and arousal are swapped in the clip ratings of all 744 clips. Their averaged second-by-second
+annotations show it: rated valence correlates with annotated arousal at $0.96$, and rated arousal with annotated valence at $0.95$. In the 2014 part each dimension matches itself
+($0.91$ and $0.94$). Second, the supplied openSMILE files describe the full song, while listeners rated 45\,s of it. We cut them to the excerpt and checked its
+position on 21 clips against the audio. With both corrections, $R^2$ of the ridge baseline changes from $0.46$/$0.50$ to $0.38$/$0.68$ for valence/arousal. The higher
+value for valence was an artefact: for the 2013 clips the model was predicting arousal.
 
 \subsection{Features and Heads}   % proposed owner: Cem
 Each clip becomes one feature vector that stays frozen. openSMILE~\cite{eyben2010} gives 520 hand-crafted statistics of pitch, loudness, spectrum and voice
@@ -135,18 +139,22 @@ TODO
 \subsection{Do Pretrained Features Help?}
 Yes, and most of all for valence. With the same ridge head, MERT raises $R^2$ over openSMILE by $0.190$ $[0.156,0.224]$ for valence and by $0.082$ $[0.057,0.107]$
 for arousal, and it is better in all ten folds for both (Table~\ref{tab:accuracy}). This meets our main criterion, which asked for at least 75\,\% of the folds. A
-likely reason is that openSMILE already describes loudness and energy, which go with arousal, while valence depends more on harmony and style. We did not test this.
+likely reason is that openSMILE already describes loudness and energy, which go with arousal, while valence depends more on harmony and style. We did not test this. On openSMILE the SVR is slightly
+more accurate than ridge ($0.394$/$0.699$), but far from MERT for valence.
 
 Is it the music in MERT's training data that helps? We repeated the experiment with PANNs, which was trained on general audio. PANNs also beats openSMILE in all ten folds
 ($+0.158$ and $+0.071$). MERT is ahead of PANNs by only $0.032$ $[0.006,0.058]$ for valence and $0.011$ $[-0.005,0.027]$ for arousal, and wins 7 and 6 of ten folds, which
 does not meet the same 75\,\% rule. Most of the gain therefore comes from pretraining on a large amount of audio; an extra benefit of music is possible for valence but not
 established. Two details qualify this comparison. Ridge could choose among 13 layers of MERT but had one PANNs embedding. And we clip the standardised PANNs features at
-$\pm5$, because units that are almost always zero otherwise produce extreme values. That limit was set after seeing test scores, but limits from 2 to 20 change $R^2$
-by at most $0.02$.
+$\pm5$, because units that are almost always zero otherwise produce extreme values, and $R^2$ falls to $-0.392$/$0.355$. That limit was set after seeing test scores, but limits
+from 2 to 20 change $R^2$ by at most $0.02$.
 
 The gain is not a side effect of artists shared between training and test data. When the folds ignore artists, $R^2$ rises only slightly, from $0.383$/$0.676$ to
 $0.396$/$0.677$ for openSMILE and from $0.573$/$0.758$ to $0.591$/$0.765$ for MERT. There is still room above these values: given the noise in the average of
 about ten ratings, a perfect model would reach about $0.79$ for valence and $0.85$ for arousal.
+
+To check the computation, we extracted the MERT features again on a second computer with different hardware. The ridge gives the same $R^2$ to four decimals, and in the
+retrained heads with $\beta=0$ no prediction changes by more than $0.009$.
 
 \subsection{Does Learning $\sigma$ Cost Accuracy?}   % proposed owner: Cem; this is the ablation
 Our rule, fixed before the runs, compares $\beta=0.5$ with ``MLP, MSE'' on openSMILE and calls them equivalent if the 90\,\% bootstrap interval of $\Delta R^2$ lies
@@ -196,11 +204,14 @@ TODO
 % - Split-half reliability of the listener sd s: 0.00 / 0.04 raw, 0.21 / 0.13 rater-adjusted. [audit_report.md]
 % - Probe (H2b): MERT predicts the mean better than random MERT in 10/10 folds, but s beyond the mean only in 7/10 (V) and 6/10 (A)
 %   folds, Holm p = 0.275. Not supported. A signal worth 5 % of Var(s) would be found in only 50 % / 22 % of runs. [h2b_reading.md]
-% - openSMILE probe (descriptive): mean gain negative in both dimensions, no reliable evidence either. [results/h2b_opensmile.md]
+% - The openSMILE probe is written out below (Efe).
 % - Two targets (H2c): the 95 % interval covers 60 % / 57 % of single ratings when trained on mean ratings, 95 % / 95 % when trained on
 %   individual ratings. This follows from the equations, so it is a check, not a finding. [h2c.md]
 % - Which clips divide listeners, beyond the mean: P = 0.75 in both dimensions, Holm p = 0.203. Not supported. [h2c.md]
 % - Wording: "no reliable evidence, low power". NOT "there is no such information".
+
+We also ran the probe on openSMILE. Beyond the mean ratings, the features do not improve the prediction of the listener spread: the average $\Delta R^2$ over folds is $-0.004$ for
+valence and $-0.026$ for arousal (Holm-corrected $p=0.19$ and $0.62$). This is no reliable evidence, but with few raters per clip the test has low power.
 
 \subsection{Successful and Failed Cases}   % proposed owner: Emir
 TODO
@@ -225,13 +236,16 @@ are to fine-tune MERT instead of keeping it frozen, to test on a second dataset,
 
 \appendices
 \section{Contributions}   % everybody checks their own line
-TODO
-\textbf{Efe Kumru:} the openSMILE features and the ridge and SVR baselines; finding and correcting the two errors in the 2013 data (swapped valence and arousal labels,
-features of the full song); the random-fold comparison; the PANNs experiments (ridge and heads with $\sigma$); the openSMILE probe for listener disagreement; most of the progress report; the introduction, the related work and the section on pretrained features.
+\textbf{Efe Kumru:} the openSMILE features and the ridge and SVR baselines; finding and correcting the two errors in the 2013 data (swapped valence and arousal ratings,
+features of the full song); the comparison with random folds; the PANNs experiments (ridge, the limit on extreme values, and 25 training runs of the heads under rules
+written in advance); the openSMILE probe for listener disagreement; the reproduction of the MERT results on a second computer; the live demo; most of the progress report; in this report
+the introduction, the related work, the paragraph on the data errors, the section on pretrained features, and drafts of the abstract and the conclusion.
 
 \textbf{Cem \"Ozkul:} the MLP heads with and without $\sigma$ ($\beta$-NLL, faithful loss, seed ensembles) and their runs on both feature sets; the matched-network
 experiment, following a finding by Can in review; the exact constant-$\sigma$ reference in the evaluation script; reviews of the training code and of the
 individual-ratings experiment; the sections on the heads, on the cost of $\sigma$ and on its use.
+
+TODO: Can, Emir
 
 % From the git history and issue #14; correct what is wrong, add report and video work.
 % - Can: data audit and label file, rater reliability, MERT, random-MERT and PANNs extraction, MERT ridge, probe (H2b), heads on
