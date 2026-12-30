@@ -34,14 +34,21 @@ TODO
 \end{abstract}
 
 %======================================================================
-\section{Introduction}   % proposed owner: Efe
+\section{Introduction}
 %======================================================================
-TODO
-% Required: problem, context, motivation, challenges.
-% Reusable from main.tex: "Problem and Motivation".
-% - Two questions: (1) do pretrained features beat hand-crafted ones with the same head?
-%   (2) what does the sigma of a heteroscedastic head measure?
-% - Challenges: 1,744 clips, about 10 raters per clip, listeners disagree, artist leakage.
+Music services sort songs by artist and genre, but listeners often look for a mood. Music emotion recognition predicts that mood from the audio. We describe it with
+two numbers: \emph{valence}, from negative to positive, and \emph{arousal}, from calm to energetic.
+
+Three things make the task difficult. Rated music is scarce: we use the 1{,}744 clips of 45\,s from the 2013 and 2014 parts of DEAM~\cite{aljanaki2017}. The target is
+subjective: most clips were rated by ten people, who often disagree, so even the average rating is noisy. And songs by one artist sound alike, so a model that meets the
+same artist in training and in testing can look better than it is.
+
+We ask two questions. First, do features from a network pretrained on music predict emotion better than hand-crafted ones when the model on top is the same? Second, if a
+model also predicts an uncertainty $\sigma$ for every clip, what does that $\sigma$ measure: the error of the model, or the disagreement between listeners? The two are
+easily confused, and an application that shows $\sigma$ to its users would need to know which one it is.
+
+Along the way we found and corrected two errors in the 2013 part of DEAM, which affect 744 of the 1{,}744 clips. We fixed our decision rules in writing before the
+main comparisons, and we also report the ones that were not met.
 
 %======================================================================
 \section{Related Work}   % proposed owner: Efe
