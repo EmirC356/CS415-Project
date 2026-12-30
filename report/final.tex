@@ -204,11 +204,14 @@ TODO
 % - Split-half reliability of the listener sd s: 0.00 / 0.04 raw, 0.21 / 0.13 rater-adjusted. [audit_report.md]
 % - Probe (H2b): MERT predicts the mean better than random MERT in 10/10 folds, but s beyond the mean only in 7/10 (V) and 6/10 (A)
 %   folds, Holm p = 0.275. Not supported. A signal worth 5 % of Var(s) would be found in only 50 % / 22 % of runs. [h2b_reading.md]
-% - openSMILE probe (descriptive): mean gain negative in both dimensions, no reliable evidence either. [results/h2b_opensmile.md]
+% - The openSMILE probe is written out below (Efe).
 % - Two targets (H2c): the 95 % interval covers 60 % / 57 % of single ratings when trained on mean ratings, 95 % / 95 % when trained on
 %   individual ratings. This follows from the equations, so it is a check, not a finding. [h2c.md]
 % - Which clips divide listeners, beyond the mean: P = 0.75 in both dimensions, Holm p = 0.203. Not supported. [h2c.md]
 % - Wording: "no reliable evidence, low power". NOT "there is no such information".
+
+We also ran the probe on openSMILE. Beyond the mean ratings, the features do not improve the prediction of the listener spread: the average $\Delta R^2$ over folds is $-0.004$ for
+valence and $-0.026$ for arousal (Holm-corrected $p=0.19$ and $0.62$). This is no reliable evidence, but with few raters per clip the test has low power.
 
 \subsection{Successful and Failed Cases}   % proposed owner: Emir
 TODO
