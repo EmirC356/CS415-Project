@@ -1,0 +1,19 @@
+{
+  "model": "mert_deterministic_mlp",
+  "feature_type": "mert",
+  "split_type": "artist",
+  "seed": 3,
+  "sklearn": "1.8.0",
+  "torch": "2.15.0+cpu",
+  "mert_dir": "cache/mert95m",
+  "mert_layer": 7,
+  "mert_pool": "mean",
+  "epochs_warmup": 15,
+  "epochs_nll": 60,
+  "patience": 10,
+  "lr": 0.001,
+  "weight_decay": 0.0001,
+  "batch_size": 32,
+  "hidden_dim": 128,
+  "dropout": 0.2
+}

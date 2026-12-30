@@ -69,13 +69,18 @@ class RidgeBaseline:
 
 
 class DeterministicMLP(nn.Module):
-    """One-hidden-layer deterministic MLP: Linear -> LayerNorm -> GELU -> Dropout -> Linear head."""
+    """One-hidden-layer deterministic MLP: Linear -> LayerNorm -> GELU -> Dropout -> Linear head.
+
+    head_init="default" keeps the PyTorch initialisation of the head. head_init="hetero" starts the head
+    like the two mean outputs of HeteroscedasticMLP (Xavier for 4 outputs, zero bias; weights about 2.4 times larger).
+    """
 
     def __init__(
         self,
         in_features: int,
         hidden_dim: int = 128,
         dropout: float = 0.2,
+        head_init: str = "default",
     ):
         super().__init__()
         self.in_features = in_features
@@ -89,6 +94,12 @@ class DeterministicMLP(nn.Module):
             nn.Dropout(dropout),
         )
         self.head = nn.Linear(hidden_dim, 2)
+        if head_init == "hetero":
+            with torch.no_grad():
+                self.head.weight.copy_(nn.init.xavier_uniform_(torch.empty(4, hidden_dim))[:2])
+                self.head.bias.zero_()
+        elif head_init != "default":
+            raise ValueError(f"Unknown head_init: '{head_init}'. Choose 'default' or 'hetero'.")
 
     def forward(self, x: torch.Tensor) -> torch.Tensor:
         """Forward pass predicting [mu_v, mu_a]. Shape: (batch_size, 2)."""
@@ -136,8 +147,11 @@ class HeteroscedasticMLP(nn.Module):
         nn.init.xavier_uniform_(self.head.weight)
         nn.init.zeros_(self.head.bias)
 
-    def forward(self, x: torch.Tensor) -> Tuple[torch.Tensor, torch.Tensor]:
+    def forward(self, x: torch.Tensor, faithful: bool = False) -> Tuple[torch.Tensor, torch.Tensor]:
         """Forward pass.
+
+        faithful=True feeds the sigma outputs a detached backbone output, so the sigma
+        loss cannot change the backbone (Stirn et al. 2023). The values are the same.
 
         Returns:
             mu: Tensor of shape (batch_size, 2) representing [mu_v, mu_a]
@@ -146,9 +160,21 @@ class HeteroscedasticMLP(nn.Module):
         h = self.backbone(x)
         out = self.head(h)
         mu = out[:, :2]
-        raw_sigma = out[:, 2:]
+        raw_sigma = self.head(h.detach())[:, 2:] if faithful else out[:, 2:]
         sigma = self.sigma_min + (self.sigma_max - self.sigma_min) * torch.sigmoid(raw_sigma)
         return mu, sigma
+
+
+def faithful_loss(mu: torch.Tensor, sigma: torch.Tensor, target: torch.Tensor) -> torch.Tensor:
+    """Faithful heteroscedastic loss of Stirn et al. (AISTATS 2023): MSE for mu plus the plain
+    NLL for sigma with mu detached. Use it with HeteroscedasticMLP(x, faithful=True).
+
+    The paper weights the squared error by 1/2; here it is the MSE of the warm-up and of
+    DeterministicMLP, so the loss and the training steps of mu are those of the warm-up. The two terms share
+    no parameters. DeterministicMLP itself still differs: by default its head starts from smaller weights
+    (see its head_init), its gradients are not clipped, and it stops on the validation MSE from epoch 1.
+    """
+    return nn.functional.mse_loss(mu, target) + gaussian_nll_loss(mu.detach(), sigma, target)
 
 
 def gaussian_nll_loss(
