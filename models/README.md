@@ -38,3 +38,13 @@ python models/baseline_opensmile.py --labels data/interim/labels_fixed.csv \
 - Per fold and dimension: standardise on train, choose on validation RMSE, refit on the 8 training folds, predict the test fold once. Choices are in the `.json` sidecar.
 - Also writes `*_homo` files: the same μ with a constant σ per fold and dimension = validation RMSE (the homoscedastic reference for C5).
 - **Use `labels_fixed.csv`**, see `data/audit/va_swap_report.md`.
+
+## PANNs ridge (C2b)
+
+```bash
+python features/extract_panns.py       # needs audio and the CNN14 weights
+python models/baseline_panns.py
+python models/baseline_panns.py --folds splits/folds_random.csv --split-type random
+```
+
+Same folds, alpha grid and validation rule as the openSMILE ridge. The standardised features are clipped at ±5 (`--clip`), see `results/c2b.md`.

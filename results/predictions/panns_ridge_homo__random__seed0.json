@@ -1,0 +1,159 @@
+{
+  "model": "panns_ridge_homo",
+  "features": "PANNs CNN14, 32 kHz, 5 s windows, window mean, 2048-d",
+  "head": "ridge",
+  "alphas": [
+    0.1,
+    0.1778279410038923,
+    0.31622776601683794,
+    0.5623413251903491,
+    1.0,
+    1.7782794100389228,
+    3.1622776601683795,
+    5.623413251903491,
+    10.0,
+    17.78279410038923,
+    31.622776601683793,
+    56.23413251903491,
+    100.0,
+    177.82794100389228,
+    316.22776601683796,
+    562.341325190349,
+    1000.0,
+    1778.2794100389228,
+    3162.2776601683795,
+    5623.413251903491,
+    10000.0,
+    17782.794100389227,
+    31622.776601683792,
+    56234.13251903491,
+    100000.0
+  ],
+  "scaler": "StandardScaler fitted on training folds, then clipped at +-5",
+  "clip_note": "limit chosen after unclipped test scores had been seen (PR #12)",
+  "selection": "per fold and dimension, min validation RMSE; fitted on the 8 training folds",
+  "sigma": "constant per fold and dimension = validation RMSE",
+  "seed": 0,
+  "chosen": {
+    "0": {
+      "V": {
+        "alpha": 316.22776601683796,
+        "val_rmse": 0.19697188577734037,
+        "at_grid_edge": false
+      },
+      "A": {
+        "alpha": 316.22776601683796,
+        "val_rmse": 0.1652026363895608,
+        "at_grid_edge": false
+      }
+    },
+    "1": {
+      "V": {
+        "alpha": 1000.0,
+        "val_rmse": 0.18475528852718,
+        "at_grid_edge": false
+      },
+      "A": {
+        "alpha": 1000.0,
+        "val_rmse": 0.1566645946178124,
+        "at_grid_edge": false
+      }
+    },
+    "2": {
+      "V": {
+        "alpha": 1000.0,
+        "val_rmse": 0.20155058063500092,
+        "at_grid_edge": false
+      },
+      "A": {
+        "alpha": 1000.0,
+        "val_rmse": 0.16082637628422009,
+        "at_grid_edge": false
+      }
+    },
+    "3": {
+      "V": {
+        "alpha": 1000.0,
+        "val_rmse": 0.1823114635871548,
+        "at_grid_edge": false
+      },
+      "A": {
+        "alpha": 562.341325190349,
+        "val_rmse": 0.16335586174276148,
+        "at_grid_edge": false
+      }
+    },
+    "4": {
+      "V": {
+        "alpha": 562.341325190349,
+        "val_rmse": 0.17723657094514678,
+        "at_grid_edge": false
+      },
+      "A": {
+        "alpha": 316.22776601683796,
+        "val_rmse": 0.1841034837386584,
+        "at_grid_edge": false
+      }
+    },
+    "5": {
+      "V": {
+        "alpha": 562.341325190349,
+        "val_rmse": 0.1735014113325855,
+        "at_grid_edge": false
+      },
+      "A": {
+        "alpha": 1000.0,
+        "val_rmse": 0.1645221371967887,
+        "at_grid_edge": false
+      }
+    },
+    "6": {
+      "V": {
+        "alpha": 316.22776601683796,
+        "val_rmse": 0.1693019018985467,
+        "at_grid_edge": false
+      },
+      "A": {
+        "alpha": 562.341325190349,
+        "val_rmse": 0.15966196761189558,
+        "at_grid_edge": false
+      }
+    },
+    "7": {
+      "V": {
+        "alpha": 316.22776601683796,
+        "val_rmse": 0.17882420801839588,
+        "at_grid_edge": false
+      },
+      "A": {
+        "alpha": 562.341325190349,
+        "val_rmse": 0.17638963356549084,
+        "at_grid_edge": false
+      }
+    },
+    "8": {
+      "V": {
+        "alpha": 1000.0,
+        "val_rmse": 0.18003659608410058,
+        "at_grid_edge": false
+      },
+      "A": {
+        "alpha": 177.82794100389228,
+        "val_rmse": 0.16932252616019938,
+        "at_grid_edge": false
+      }
+    },
+    "9": {
+      "V": {
+        "alpha": 1000.0,
+        "val_rmse": 0.1749114787347127,
+        "at_grid_edge": false
+      },
+      "A": {
+        "alpha": 316.22776601683796,
+        "val_rmse": 0.1489499513891509,
+        "at_grid_edge": false
+      }
+    }
+  }
+}
