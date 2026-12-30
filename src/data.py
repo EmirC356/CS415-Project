@@ -270,6 +270,7 @@ def load_mert_features(
 
 LABELS_PATH = "data/interim/labels_fixed.csv"
 OPENSMILE_CACHE = "cache/opensmile/clip_features.parquet"
+PANNS_CACHE = "cache/panns_cnn14/clip_features.parquet"
 
 
 def load_targets(path: str = LABELS_PATH) -> pd.DataFrame:
@@ -320,6 +321,7 @@ def load_dataset(
     mert_pool: str = "mean",
     targets_path: str = LABELS_PATH,
     opensmile_path: str = OPENSMILE_CACHE,
+    panns_path: str = PANNS_CACHE,
 ) -> Dict[str, Union[np.ndarray, List[str], pd.DataFrame]]:
     """Unified loader providing aligned feature matrix X, targets y_mean, y_std, and song_ids.
 
@@ -351,8 +353,15 @@ def load_dataset(
             target_song_ids, mert_dir=mert_dir, layer=mert_layer, pool=mert_pool
         )
 
+    elif feature_type.lower() == "panns":
+        if not os.path.isfile(panns_path):
+            raise FileNotFoundError(f"{panns_path} not found. Build it with features/extract_panns.py")
+        df_feat = pd.read_parquet(panns_path).loc[target_song_ids]
+        X = df_feat.to_numpy(dtype=np.float32)
+        feature_names = df_feat.columns.tolist()
+
     else:
-        raise ValueError(f"Unknown feature_type: '{feature_type}'. Choose 'opensmile' or 'mert'.")
+        raise ValueError(f"Unknown feature_type: '{feature_type}'. Choose 'opensmile', 'mert' or 'panns'.")
 
     y_mean = df_targets[["valence_mean", "arousal_mean"]].to_numpy(dtype=np.float32)
     y_std = df_targets[["valence_std", "arousal_std"]].to_numpy(dtype=np.float32)
