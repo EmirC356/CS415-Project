@@ -19,6 +19,10 @@ python demo/predict.py --clip 1296 --audio data/raw/DEAM_audio        # a DEAM c
 | DEAM 1010, *Bad Trip*: largest error in the final report | −0.31 ± 0.26 | −0.10 ± 0.21 | +0.38 / +0.38 |
 | *Gymnopédie No. 1*, dark version by SamuelFJohanns (Pixabay) | −0.37 ± 0.18 | −0.55 ± 0.19 | not rated |
 | *The Entertainer*, orchestral remix by nesrality (Pixabay) | −0.07 ± 0.21 | −0.06 ± 0.21 | not rated |
+| *Energetic Sport Rock Music* by HitsLab (Pixabay) | +0.07 ± 0.17 | +0.13 ± 0.17 | not rated |
 
 The two DEAM rows agree with the table of best and worst clips in the report. *The Entertainer* stays close to neutral in every 45 s section of the song (V −0.11 to +0.02,
 A −0.12 to +0.02), although it sounds cheerful. There is no listener rating for it, so this is an impression, not a measured error.
+
+The rock track is placed above the other two, but lower than it sounds: +0.13 is the 70th percentile of the arousal predictions for the DEAM clips, and every section of the song gives
++0.08 to +0.16. The heads predict less extreme values than listeners give, and highly energetic songs suffer from this most visibly.
