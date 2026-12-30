@@ -64,6 +64,11 @@ def set_seed(seed: int = 0):
 CLIP_FEATURES = {"panns": 5.0}
 
 
+def scaler_of(X_train: np.ndarray) -> Tuple[np.ndarray, np.ndarray]:
+    scaler = StandardScaler().fit(X_train)
+    return scaler.mean_, scaler.scale_
+
+
 def scale_features(feature_type: str, X_train: np.ndarray, *others: np.ndarray) -> List[np.ndarray]:
     """Standardise with training statistics; clip the result for the feature sets in CLIP_FEATURES."""
     scaler = StandardScaler().fit(X_train)
@@ -228,6 +233,8 @@ def train_fold_heteroscedastic(
     faithful: bool = False,
     sigma_min: float = 0.01,
     sigma_max_factor: float = 2.0,
+    weights_path: Optional[Path] = None,
+    scaler: Optional[Tuple[np.ndarray, np.ndarray]] = None,
 ) -> Tuple[np.ndarray, np.ndarray, List[Dict[str, float]], Dict[str, float], Tuple[np.ndarray, np.ndarray]]:
     """Train HeteroscedasticMLP on 8 training folds, validate on 1 fold, evaluate on test fold.
 
@@ -309,6 +316,10 @@ def train_fold_heteroscedastic(
     # Restore best model
     model.load_state_dict(best_weights)
     model.eval()
+
+    if weights_path is not None:
+        torch.save({"in_features": in_features, "hidden_dim": hidden_dim, "state": model.state_dict(),
+                    "scaler_mean": torch.tensor(scaler[0]), "scaler_scale": torch.tensor(scaler[1])}, weights_path)
 
     # Out-of-fold inference on test fold
     with torch.no_grad():
@@ -446,10 +457,13 @@ def run_cross_validation(
     faithful: bool = False,
     head_init: str = "default",
     clip_grad: Optional[float] = None,
+    save_weights: Optional[str] = None,
 ) -> pd.DataFrame:
     """Run full 10-fold cross-validation pipeline with 80/10/10 split."""
     if model_type != "deterministic_mlp" and (head_init != "default" or clip_grad is not None):
         raise ValueError("head_init and clip_grad only apply to the deterministic MLP")
+    if save_weights and model_type != "heteroscedastic_mlp":
+        raise ValueError("save_weights only applies to the heteroscedastic MLP")
     set_seed(seed)
 
     split_type = Path(splits_path).stem.removeprefix("folds_") if splits_path else "artist"
@@ -507,6 +521,9 @@ def run_cross_validation(
     os.makedirs("outputs", exist_ok=True)
     os.makedirs("results/predictions/val", exist_ok=True)
 
+    if save_weights:
+        os.makedirs(save_weights, exist_ok=True)
+
     for fold in folds:
         logger.info("================== Processing Test Fold %d / %d ==================", fold, len(folds) - 1)
         # Apply official 80/10/10 contract: train (8 folds), val (1 fold: (k+1)%10), test (1 fold: k)
@@ -546,6 +563,8 @@ def run_cross_validation(
                 device=device,
                 beta=beta,
                 faithful=faithful,
+                weights_path=Path(save_weights) / f"{model_name}__{split_type}__seed{seed}__fold{fold}.pt" if save_weights else None,
+                scaler=scaler_of(X_train_raw) if save_weights else None,
             )
             all_sigma_logs.extend(logs)
             stability_rows.append(final)
@@ -709,6 +728,7 @@ def main():
     parser.add_argument("--faithful", action="store_true", help="Train the heteroscedastic MLP with the loss of Stirn et al. 2023 instead of the beta-NLL")
     parser.add_argument("--head-init", default="default", choices=["default", "hetero"], help="Head initialisation of the deterministic MLP; 'hetero' matches HeteroscedasticMLP")
     parser.add_argument("--clip-grad", type=float, default=None, help="Gradient clipping norm of the deterministic MLP (default: no clipping; the heteroscedastic MLP uses 5)")
+    parser.add_argument("--save-weights", default=None, metavar="DIR", help="Save the weights of every fold model of the heteroscedastic MLP here (used by the demo)")
     parser.add_argument("--device", default="auto", help="Compute device ('auto', 'cuda', 'cpu')")
     parser.add_argument("--mert-dir", default="cache/mert95m", help="MERT cache dir (--features mert)")
     parser.add_argument("--mert-layer", type=int, default=7, help="MERT hidden state 0-12 to use (--features mert)")
@@ -737,6 +757,7 @@ def main():
         faithful=args.faithful,
         head_init=args.head_init,
         clip_grad=args.clip_grad,
+        save_weights=args.save_weights,
     )
 
 
