@@ -31,6 +31,8 @@ facts:
     mt_a_ci: { file: report/tables/tab_final_accuracy.tex, match: 'MERT & Ridge & (?:[^&]+& ){3}[\d.]+ (\[[^\]]+\])' }
     c2_v: { file: results/criteria.md, match: '\| C2 \|.*?V: P.*?pooled ΔR² (\+[\d.]+)' }
     c2_a: { file: results/criteria.md, match: '\| C2 \|.*?A: P.*?pooled ΔR² (\+[\d.]+)' }
+    c2b_v: { file: results/criteria.md, match: '\| C2b \|.*?V: P.*?pooled ΔR² (\+[\d.]+)' }
+    c2b_a: { file: results/criteria.md, match: '\| C2b \|.*?A: P.*?pooled ΔR² (\+[\d.]+)' }
     tw_v: { file: results/stirn.md, match: 'the C4 head\) \| (\+[\d.]+)' }
     tw_a: { file: results/stirn.md, match: 'the C4 head\) \| [^|]+\| (\+[\d.]+)' }
     won_a: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & A & .*? (\d+)/10' }
@@ -169,7 +171,7 @@ slides:
     side:
       - { value: "[[c2_v]]", text: "valence (V), 10 of 10 folds" }
       - { value: "[[c2_a]]", text: "arousal (A), 10 of 10 folds" }
-      - { value: "[ ? ]", text: "*[Efe: PANNs, issue 22]*" }
+      - { value: "[[c2b_v]] / [[c2b_a]]", text: "MERT over PANNs (V / A): not clear" }
     notes: "[Efe: own words] Ridge on both, so the difference comes from the features. Rater noise limits R² to about [[ceil_v]] / [[ceil_a]]. Delete the PANNs line if it is not ready."
 
   - id: sigma-head
