@@ -95,7 +95,7 @@ slides:
     sub: "What predicts how a song feels, and what does the uncertainty mean?"
     authors: ["Can Yüzbey", "Cem Özkul", "Efe Kumru", "Emir Ceylan"]
     venue: "Sabancı University · December 2026"
-    notes: "[Efe: own words] Names and topic."
+    notes: "Hi, we are group 21. We predict how a song feels, directly from its sound. And we ask what it means when the model says how sure it is."
 
   - id: questions
     layout: compare
@@ -111,7 +111,7 @@ slides:
       label: "Question 2"
       title: "What does σ measure?"
       items: ["The model gives a value and a σ", "Listeners disagree about the same clip", "Is σ error, disagreement, or neither?"]
-    notes: "[Efe: own words] Why the task is hard: about ten raters per clip who disagree, a small dataset."
+    notes: "Valence says how positive a song feels, arousal how energetic. This is hard: we have fewer than two thousand clips, and about ten people rated each one, often differently. So we ask two things. Do pretrained features help? And if the model gives an uncertainty, is it the error of the model, or the disagreement between people?"
 
   - id: approach
     layout: flow
@@ -125,7 +125,7 @@ slides:
       - { k: "HEAD", title: "Ridge or small MLP", text: "the MLP also learns σ, 5 seeds", key: true }
       - { k: "OUTPUT", title: "Valence, arousal ± σ", text: "on a scale from −1 to 1" }
     caption: "Only the head is trained. σ comes from a Gaussian likelihood and the spread between the five seeds."
-    notes: "[Efe: own words] One sentence per box."
+    notes: "We start with 45 seconds of music. We turn it into features, either classic openSMILE features or features from a pretrained network; these stay frozen. On top we train only a small model. The output is valence and arousal, and for the small network also a sigma for each."
 
   - id: data
     layout: bignumber
@@ -172,7 +172,7 @@ slides:
       - { value: "[[c2_v]]", text: "valence (V), 10 of 10 folds" }
       - { value: "[[c2_a]]", text: "arousal (A), 10 of 10 folds" }
       - { value: "[[c2b_v]] / [[c2b_a]]", text: "MERT over PANNs (V / A): not clear" }
-    notes: "[Efe: own words] Ridge on both, so the difference comes from the features. Rater noise limits R² to about [[ceil_v]] / [[ceil_a]]. Delete the PANNs line if it is not ready."
+    notes: "Both use the same simple model, ridge regression, so the difference comes from the features. MERT wins in all ten folds, and the gain is largest for valence. Is it because MERT was trained on music? We also tried PANNs, trained on general audio. It beats openSMILE in all ten folds too, and MERT is only a little better than PANNs, in seven and six of ten folds. That misses our rule. So pretraining clearly helps, but we cannot say that music pretraining is the reason. A perfect model would reach about [[ceil_v]] and [[ceil_a]], because the ratings themselves are noisy."
 
   - id: sigma-head
     layout: flow
