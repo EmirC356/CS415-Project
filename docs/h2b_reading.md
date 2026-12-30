@@ -28,7 +28,7 @@ detection check does not support.
   10,000 training sds. With z clipped at 5, a step added after seeing the results, the gain is 0.028 in both dimensions
   and positive in 9 (V) and 8 (A) of 10 folds. It would need its own prespecified test.
 
-**Not run:** openSMILE (no local feature cache).
+**openSMILE**, run later: `results/h2b_opensmile.md`. No reliable evidence either.
 
 **Checks.** The per-fold R² values were recomputed with separate code (largest difference 1e-5), and a second full run
 gave identical main tables. A full run takes about 11 minutes, most of it the MLP sensitivity probe.

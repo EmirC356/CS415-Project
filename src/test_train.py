@@ -31,3 +31,14 @@ def test_split_name_and_validation_predictions(tmp_path, monkeypatch, model):
 
     with pytest.raises(ValueError, match="folds_artist.csv"):
         train.run_cross_validation(splits_path="other.csv", **kw)
+
+
+def test_scale_features_clips_only_panns():
+    from src.train import scale_features
+
+    rng = np.random.default_rng(0)
+    train = rng.normal(size=(200, 3)).astype(np.float32)
+    outlier = np.full((1, 3), 1e4, dtype=np.float32)
+    tr, te = scale_features("panns", train, outlier)
+    assert np.allclose(tr.mean(0), 0, atol=1e-5) and np.allclose(te, 5.0)
+    assert (scale_features("opensmile", train, outlier)[1] > 1000).all()
