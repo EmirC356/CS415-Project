@@ -1,5 +1,16 @@
 # Demo: one song in, valence and arousal ± σ out
 
+## Demo page
+
+```bash
+python demo/app.py --songs folder/with/songs --clips 1296 1010 --audio data/raw/DEAM_audio
+```
+
+Opens http://127.0.0.1:8415. Drop any song, or pick one of the buttons. Nothing is precomputed: MERT and the networks run when a song is chosen, which takes 1-2 s. The page plays the
+45 s the model used and shows the estimate after every 5 s. The last estimate is the prediction of the report. Every dark dot is one network, σ combines their own σ and their spread.
+
+## Command line
+
 ```bash
 python demo/predict.py song.mp3 --plot song.png                       # any song, middle 45 s
 python demo/predict.py song.mp3 --start 30                            # another 45 s
