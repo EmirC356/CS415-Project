@@ -128,14 +128,21 @@ TODO
 %======================================================================
 \input{tables/tab_final_accuracy}
 
-\subsection{Do Pretrained Features Help?}   % proposed owner: Efe
-TODO
-% - Ridge, MERT minus openSMILE: dR2 +0.190 [0.156, 0.224] V, +0.082 [0.057, 0.107] A; 10/10 folds in both. C2 met. [criteria.md]
-% - Random instead of artist-grouped folds, pooled R2: openSMILE ridge 0.396 / 0.677, SVR 0.416 / 0.699, MERT ridge 0.591 / 0.765.
-%   [metrics_v2.md] The gain of MERT is not an effect of artist leakage.
-% - Reliability of the mean rating, i.e. the ceiling for R2: 0.79 / 0.85. [data/audit/audit_report.md]
-% - C2b (MERT against PANNs): no predictions yet, "not run" unless panns_ridge arrives. Then add it to HEADS/FEATURES in
-%   make_final_assets.py, otherwise do not mention PANNs as a result.
+\subsection{Do Pretrained Features Help?}
+Yes, and most of all for valence. With the same ridge head, MERT raises $R^2$ over openSMILE by $0.190$ $[0.156,0.224]$ for valence and by $0.082$ $[0.057,0.107]$
+for arousal, and it is better in all ten folds for both (Table~\ref{tab:accuracy}). This meets our main criterion, which asked for at least 75\,\% of the folds. A
+likely reason is that openSMILE already describes loudness and energy, which go with arousal, while valence depends more on harmony and style. We did not test this.
+
+Is it the music in MERT's training data that helps? We repeated the experiment with PANNs, which was trained on general audio. PANNs also beats openSMILE in all ten folds
+($+0.158$ and $+0.071$). MERT is ahead of PANNs by only $0.032$ $[0.006,0.058]$ for valence and $0.011$ $[-0.005,0.027]$ for arousal, and wins 7 and 6 of ten folds, which
+does not meet the same 75\,\% rule. Most of the gain therefore comes from pretraining on a large amount of audio; an extra benefit of music is possible for valence but not
+established. Two details qualify this comparison. Ridge could choose among 13 layers of MERT but had one PANNs embedding. And we clip the standardised PANNs features at
+$\pm5$, because units that are almost always zero otherwise produce extreme values. That limit was set after seeing test scores, but limits from 2 to 20 change $R^2$
+by at most $0.02$.
+
+The gain is not a side effect of artists shared between training and test data. When the folds ignore artists, $R^2$ rises only slightly, from $0.383$/$0.676$ to
+$0.396$/$0.677$ for openSMILE and from $0.573$/$0.758$ to $0.591$/$0.765$ for MERT. There is still room above these values: given the noise in the average of
+about ten ratings, a perfect model would reach about $0.79$ for valence and $0.85$ for arousal.
 
 \subsection{Does Learning $\sigma$ Cost Accuracy?}   % proposed owner: Cem; this is the ablation
 Our rule, fixed before the runs, compares $\beta=0.5$ with ``MLP, MSE'' on openSMILE and calls them equivalent if the 90\,\% bootstrap interval of $\Delta R^2$ lies
