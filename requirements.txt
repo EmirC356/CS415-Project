@@ -12,6 +12,7 @@ torch>=2.1
 librosa>=0.10       # audio loading + resampling (soundfile backend reads mp3)
 soundfile>=0.12
 transformers>=4.38,<5  # MERT remote code returns no hidden_states under 5.x (tested 5.24 fails, 4.57.6 works)
+torchlibrosa==0.1.0  # PANNs log-mel front end
 nnAudio>=0.3.2      # required by MERT's remote code
 
 # Plots / notebooks
