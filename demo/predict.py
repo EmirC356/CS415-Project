@@ -83,12 +83,20 @@ def load_heads(weights: Path, use: list[int]) -> list:
     return heads
 
 
-def predict(x: np.ndarray, heads: list) -> tuple[np.ndarray, np.ndarray]:
-    """Mean and sigma (V, A) of the ensemble: mean of the means; mean variance plus variance of the means."""
+def members(x: np.ndarray, heads: list) -> tuple[np.ndarray, np.ndarray]:
+    """Mean and sigma (V, A) of every single network, two arrays (networks, 2)."""
     with torch.no_grad():
         out = [net(torch.tensor(((x - m) / sd)[None], dtype=torch.float32)) for m, sd, net in heads]
-    mu, sigma = (np.stack([o[i][0].numpy() for o in out]) for i in (0, 1))
+    return tuple(np.stack([o[i][0].numpy() for o in out]) for i in (0, 1))
+
+
+def combine(mu: np.ndarray, sigma: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
+    """The ensemble: mean of the means; mean variance plus variance of the means."""
     return mu.mean(0), np.sqrt((sigma ** 2).mean(0) + mu.var(0))
+
+
+def predict(x: np.ndarray, heads: list) -> tuple[np.ndarray, np.ndarray]:
+    return combine(*members(x, heads))
 
 
 def words(mu: np.ndarray) -> str:
