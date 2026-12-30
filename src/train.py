@@ -60,6 +60,18 @@ def set_seed(seed: int = 0):
         torch.cuda.manual_seed_all(seed)
 
 
+# PANNs has units that are almost always 0 in training; unclipped, single clips reach thousands of training sds (PR #12)
+CLIP_FEATURES = {"panns": 5.0}
+
+
+def scale_features(feature_type: str, X_train: np.ndarray, *others: np.ndarray) -> List[np.ndarray]:
+    """Standardise with training statistics; clip the result for the feature sets in CLIP_FEATURES."""
+    scaler = StandardScaler().fit(X_train)
+    limit = CLIP_FEATURES.get(feature_type)
+    out = [scaler.transform(X) for X in (X_train, *others)]
+    return out if limit is None else [np.clip(X, -limit, limit) for X in out]
+
+
 def fold_roles_for(fold: pd.Series | np.ndarray, k: int, n_splits: int = N_SPLITS) -> np.ndarray:
     """Role of each clip when fold k is the test fold: 'train' (8 folds), 'val' (1 fold), 'test' (1 fold).
 
@@ -513,10 +525,7 @@ def run_cross_validation(
         y_test = y_mean[test_mask]
 
         # Fit StandardScaler strictly inside the 8 training folds
-        scaler = StandardScaler()
-        X_train = scaler.fit_transform(X_train_raw)
-        X_val = scaler.transform(X_val_raw)
-        X_test = scaler.transform(X_test_raw)
+        X_train, X_val, X_test = scale_features(feature_type, X_train_raw, X_val_raw, X_test_raw)
 
         if model_type == "heteroscedastic_mlp":
             oof_mu, oof_sigma, logs, final, (val_mu, val_sigma) = train_fold_heteroscedastic(
@@ -635,6 +644,8 @@ def run_cross_validation(
         sidecar_meta.update(
             {"mert_dir": mert_dir, "mert_layer": mert_layer, "mert_pool": mert_pool}
         )
+    if feature_type in CLIP_FEATURES:
+        sidecar_meta["feature_clip"] = CLIP_FEATURES[feature_type]
     if model_type in ("heteroscedastic_mlp", "deterministic_mlp"):
         sidecar_meta.update(
             {
@@ -682,7 +693,7 @@ def run_cross_validation(
 def main():
     parser = argparse.ArgumentParser(description="10-Fold Cross-Validation Emotion Training.")
     parser.add_argument("--model", default="heteroscedastic_mlp", choices=["heteroscedastic_mlp", "deterministic_mlp", "ridge"], help="Model type")
-    parser.add_argument("--features", default="opensmile", choices=["opensmile", "mert"], help="Feature representation")
+    parser.add_argument("--features", default="opensmile", choices=["opensmile", "mert", "panns"], help="Feature representation")
     parser.add_argument("--data-dir", default="data", help="Data directory")
     parser.add_argument("--splits", default=None, help="Path to splits file (default: splits/folds_artist.csv)")
     parser.add_argument("--epochs_warmup", type=int, default=15, help="Warmup epochs on MSE (default: 15)")
