@@ -48,3 +48,8 @@ data/*.parquet
 # --- Course documents ---
 *.pdf
 CS415_Group21_Proposal.pdf
+
+# --- Slides: build output (the two final files are copied to slides/) ---
+slides/deck.html
+slides/dist/
+!slides/CS415_final_slides.pdf

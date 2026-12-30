@@ -1,0 +1,280 @@
+# Slides for the final video (at most 10 minutes). Edit THIS file; the .html and .pdf are built from it.
+# Blanks look like "[Efe: ...]". Replace the text inside the quotes and keep the quotes.
+# [[name]] is a number read from the result files at build time (list under facts). Do not type numbers by hand.
+# `speaker` is only a proposal. `notes` are cues for the speaker view: write your own words there.
+# How to fill, build and present: slides/README.md
+brand: "CS415 · Group 21"
+title: "Music Emotion Recognition with Pretrained Audio Embeddings on DEAM"
+lang: en
+profile: paper
+minutes: 10
+version: 1
+facts:
+  root: ..
+  values:
+    n_clips: { file: splits/folds_artist_report.md, match: '\((\d+) clips, \d+ artists\)' }
+    n_artists: { file: splits/folds_artist_report.md, match: '\(\d+ clips, (\d+) artists\)' }
+    n_2013: { file: data/audit/va_swap_report.md, match: '\| 2013 \| (\d+) \|' }
+    swap1: { file: data/audit/va_swap_report.md, match: '\| 2013 \| 744 \| [\d.]+ \| ([\d.]+)', digits: 2 }
+    swap2: { file: data/audit/va_swap_report.md, match: '\| 2013 \| 744 \| [\d.]+ \| [\d.]+ \| [\d.]+ \| ([\d.]+)', digits: 2 }
+    ceil_v: { file: data/audit/audit_report.md, match: 'noise ceiling for R²\(V\) of the mean rating: ([\d.]+)', digits: 2 }
+    ceil_a: { file: data/audit/audit_report.md, match: 'noise ceiling for R²\(A\) of the mean rating: ([\d.]+)', digits: 2 }
+    rel_v: { file: data/audit/audit_report.md, match: 'rater bias \+ scale removed \| [\d.]+ \| [\d.]+ \| ([\d.]+)', digits: 2 }
+    rel_a: { file: data/audit/audit_report.md, match: 'rater bias \+ scale removed \| [\d.]+ \| [\d.]+ \| [\d.]+ \| ([\d.]+)', digits: 2 }
+    os_v: { file: report/tables/tab_final_accuracy.tex, match: 'openSMILE & Ridge & ([\d.]+)' }
+    os_v_ci: { file: report/tables/tab_final_accuracy.tex, match: 'openSMILE & Ridge & [\d.]+ (\[[^\]]+\])' }
+    os_a: { file: report/tables/tab_final_accuracy.tex, match: 'openSMILE & Ridge & (?:[^&]+& ){3}([\d.]+)' }
+    os_a_ci: { file: report/tables/tab_final_accuracy.tex, match: 'openSMILE & Ridge & (?:[^&]+& ){3}[\d.]+ (\[[^\]]+\])' }
+    mt_v: { file: report/tables/tab_final_accuracy.tex, match: 'MERT & Ridge & ([\d.]+)' }
+    mt_v_ci: { file: report/tables/tab_final_accuracy.tex, match: 'MERT & Ridge & [\d.]+ (\[[^\]]+\])' }
+    mt_a: { file: report/tables/tab_final_accuracy.tex, match: 'MERT & Ridge & (?:[^&]+& ){3}([\d.]+)' }
+    mt_a_ci: { file: report/tables/tab_final_accuracy.tex, match: 'MERT & Ridge & (?:[^&]+& ){3}[\d.]+ (\[[^\]]+\])' }
+    c2_v: { file: results/criteria.md, match: '\| C2 \|.*?V: P.*?pooled ΔR² (\+[\d.]+)' }
+    c2_a: { file: results/criteria.md, match: '\| C2 \|.*?A: P.*?pooled ΔR² (\+[\d.]+)' }
+    c4_v: { file: results/criteria.md, match: '\| C4 \|.*?V: ΔR² -([\d.]+)' }
+    c4_v_ci: { file: results/criteria.md, match: '\| C4 \|.*?V: ΔR² [-\d.]+, 90 % CI (\[[^\]]+\]) → inconclusive' }
+    c4_a: { file: results/criteria.md, match: '\| C4 \|.*?A: ΔR² -([\d.]+)' }
+    c4_a_ci: { file: results/criteria.md, match: '\| C4 \|.*?A: ΔR² [-\d.]+, 90 % CI (\[[^\]]+\]) → different' }
+    tw_v: { file: results/stirn.md, match: 'the C4 head\) \| (\+[\d.]+)' }
+    tw_v_ci: { file: results/stirn.md, match: 'the C4 head\) \| \+[\d.]+ (\[[^\]]+\]), equivalent' }
+    tw_a: { file: results/stirn.md, match: 'the C4 head\) \| [^|]+\| (\+[\d.]+)' }
+    tw_a_ci: { file: results/stirn.md, match: 'the C4 head\) \| [^|]+\| \+[\d.]+ (\[[^\]]+\]), equivalent' }
+    cov_v: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & V & [\d.]+ & ([\d.]+)', scale: 100, digits: 0 }
+    cov_a: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & A & [\d.]+ & ([\d.]+)', scale: 100, digits: 0 }
+    won_v: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & V & .*? (\d+)/10' }
+    won_a: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & A & .*? (\d+)/10' }
+    au_v: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & V & .*?/10 & [\d.]+ & ([\d.]+)' }
+    au_v0: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & V & .*?/10 & [\d.]+ & [\d.]+ & ([\d.]+)' }
+    au_a: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & A & .*?/10 & [\d.]+ & ([\d.]+)' }
+    au_a0: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & A & .*?/10 & [\d.]+ & [\d.]+ & ([\d.]+)' }
+    m_v: { file: results/h2c.md, match: '\| 0\.5 \| V \| mean ratings \| [\d.]+ \| [\d.]+ / ([\d.]+)', scale: 100, digits: 0 }
+    m_a: { file: results/h2c.md, match: '\| 0\.5 \| A \| mean ratings \| [\d.]+ \| [\d.]+ / ([\d.]+)', scale: 100, digits: 0 }
+    r_v: { file: results/h2c.md, match: '\| 0\.5 \| V \| single ratings \| [\d.]+ \| [\d.]+ / ([\d.]+)', scale: 100, digits: 0 }
+    r_a: { file: results/h2c.md, match: '\| 0\.5 \| A \| single ratings \| [\d.]+ \| [\d.]+ / ([\d.]+)', scale: 100, digits: 0 }
+    sm_v: { file: results/h2c.md, match: '\| 0\.5 \| V \| mean ratings \| ([\d.]+)', digits: 2 }
+    sm_a: { file: results/h2c.md, match: '\| 0\.5 \| A \| mean ratings \| ([\d.]+)', digits: 2 }
+    sr_v: { file: results/h2c.md, match: '\| 0\.5 \| V \| single ratings \| ([\d.]+)', digits: 2 }
+    sr_a: { file: results/h2c.md, match: '\| 0\.5 \| A \| single ratings \| ([\d.]+)', digits: 2 }
+    b_pv: { file: results/h2b_probe.md, match: '\| V \| [\d.]+ \| [\d.]+ ± [\d.]+ \| [-\d.]+ \| ([\d.]+)' }
+    b_pa: { file: results/h2b_probe.md, match: '\| A \| [\d.]+ \| [\d.]+ ± [\d.]+ \| [-\d.]+ \| ([\d.]+)' }
+    b_holm: { file: results/h2b_probe.md, match: '\| ([\d.]+) \| \*\*not supported' }
+    b_det_v: { file: results/h2b_probe.md, match: '\| V \| 0\.05 \| [\d.]+ \| (\d+)%' }
+    b_det_a: { file: results/h2b_probe.md, match: '\| A \| 0\.05 \| [\d.]+ \| (\d+)%' }
+    c_pv: { file: results/h2c.md, match: '\| V \| [\d.]+ \| \d+ / \d+ / \d+ \| ([\d.]+)' }
+    c_pa: { file: results/h2c.md, match: '\| A \| [\d.]+ \| \d+ / \d+ / \d+ \| ([\d.]+)' }
+    c_holm: { file: results/h2c.md, match: '\| ([\d.]+) \| \*\*not supported' }
+    g1_v: { file: report/tables/tab_final_cases.tex, match: '1296 & [^&]+& ([\d.]+) /' }
+    g1_vp: { file: report/tables/tab_final_cases.tex, match: '1296 & [^&]+& [\d.]+ / ([\d.]+)' }
+    g1_a: { file: report/tables/tab_final_cases.tex, match: '1296 & [^&]+&[^&]+& ([\d.]+) /' }
+    g1_ap: { file: report/tables/tab_final_cases.tex, match: '1296 & [^&]+&[^&]+& [\d.]+ / ([\d.]+)' }
+    f1_v: { file: report/tables/tab_final_cases.tex, match: '1010 & [^&]+& ([\d.]+) /' }
+    f1_vp: { file: report/tables/tab_final_cases.tex, match: '1010 & [^&]+& [\d.]+ / \$-\$([\d.]+)' }
+    f1_a: { file: report/tables/tab_final_cases.tex, match: '1010 & [^&]+&[^&]+& ([\d.]+) /' }
+    f1_ap: { file: report/tables/tab_final_cases.tex, match: '1010 & [^&]+&[^&]+& [\d.]+ / \$-\$([\d.]+)' }
+    f2_v: { file: report/tables/tab_final_cases.tex, match: '262 & [^&]+& ([\d.]+) /' }
+    f2_vp: { file: report/tables/tab_final_cases.tex, match: '262 & [^&]+& [\d.]+ / \$-\$([\d.]+)' }
+    f2_a: { file: report/tables/tab_final_cases.tex, match: '262 & [^&]+&[^&]+& ([\d.]+) /' }
+    f2_ap: { file: report/tables/tab_final_cases.tex, match: '262 & [^&]+&[^&]+& [\d.]+ / \$-\$([\d.]+)' }
+    f3_v: { file: report/tables/tab_final_cases.tex, match: '189 & [^&]+& ([\d.]+) /' }
+    f3_vp: { file: report/tables/tab_final_cases.tex, match: '189 & [^&]+& [\d.]+ / \$-\$([\d.]+)' }
+    f3_a: { file: report/tables/tab_final_cases.tex, match: '189 & [^&]+&[^&]+& ([\d.]+) /' }
+    f3_ap: { file: report/tables/tab_final_cases.tex, match: '189 & [^&]+&[^&]+& [\d.]+ / \$-\$([\d.]+)' }
+
+slides:
+  - id: title
+    layout: cover
+    speaker: "Efe"
+    timing: 10
+    kicker: "CS415 · Group 21 · Final project"
+    title: "Music Emotion from *Pretrained Audio*"
+    sub: "What predicts how a song feels, and what does the uncertainty mean?"
+    authors: ["Can Yüzbey", "Cem Özkul", "Efe Kumru", "Emir Ceylan"]
+    venue: "Sabancı University · December 2026"
+    notes: "[Efe: own words] Names and topic."
+
+  - id: questions
+    layout: compare
+    speaker: "Efe"
+    timing: 35
+    kicker: "Problem"
+    head: "Two questions about predicting music emotion"
+    left:
+      label: "Question 1"
+      title: "Do pretrained features help?"
+      items: ["Valence: negative to positive", "Arousal: calm to energetic", "MERT against openSMILE, same model on top"]
+    right:
+      label: "Question 2"
+      title: "What does σ measure?"
+      items: ["The model gives a value and a σ", "Listeners disagree about the same clip", "Is σ error, disagreement, or neither?"]
+    notes: "[Efe: own words] Why the task is hard: about ten raters per clip who disagree, a small dataset."
+
+  - id: approach
+    layout: flow
+    speaker: "Efe"
+    timing: 40
+    kicker: "Approach"
+    assert: "Frozen features, a small head, and *a σ for every prediction*"
+    steps:
+      - { k: "INPUT", title: "45 s music clip", text: "DEAM, 2013 and 2014" }
+      - { k: "FEATURES", title: "openSMILE or MERT", text: "hand-crafted or pretrained, both frozen" }
+      - { k: "HEAD", title: "Ridge or small MLP", text: "the MLP also learns σ, 5 seeds", key: true }
+      - { k: "OUTPUT", title: "Valence, arousal ± σ", text: "on a scale from −1 to 1" }
+    caption: "Only the head is trained. σ comes from a Gaussian likelihood and the spread between the five seeds."
+    notes: "[Efe: own words] One sentence per box."
+
+  - id: data
+    layout: bignumber
+    speaker: "Emir"
+    timing: 50
+    kicker: "Data"
+    assert: "The 2013 part of the data had *two errors*, and we fixed both"
+    items:
+      - { value: "[[n_clips]]", label: "clips", text: "45 s excerpts, about ten raters each" }
+      - { value: "[[n_artists]]", label: "artists", text: "never split between training and test" }
+      - { value: "[[n_2013]]", label: "clips with V and A swapped", text: "correlation with the crossed label: [[swap1]] and [[swap2]]", key: true }
+    caption: "Second error: the 2013 openSMILE files describe the full song, not the 45 s that listeners rated."
+    notes: "[Emir: own words] How we noticed the swap and how we checked it."
+
+  - id: protocol
+    layout: flow
+    speaker: "Emir"
+    timing: 40
+    kicker: "Evaluation"
+    assert: "We fixed the decision rules *before* the comparisons"
+    steps:
+      - { k: "SPLIT", title: "10 folds by artist", text: "8 train, 1 validates, 1 tests" }
+      - { k: "COMPARE", title: "Fold by fold", text: "better in at least 75 % of the folds" }
+      - { k: "UNCERTAINTY", title: "Bootstrap by artist", text: "intervals for every difference" }
+      - { k: "VERDICT", title: "Met, not met, open", text: "also when we do not like it", key: true }
+    source: "docs/framework.md §4.4, committed 21 November"
+    notes: "[Emir: own words] Why random folds would be too optimistic: the same artist on both sides."
+
+  - id: accuracy
+    layout: chart
+    speaker: "Efe"
+    timing: 50
+    kicker: "Result 1"
+    assert: "Pretrained features help, *most of all for valence*"
+    chart:
+      type: dots
+      axis: { min: 0.2, max: 0.9, ticks: [0.2, 0.4, 0.6, 0.8], label: "R², 95 % interval" }
+      rows:
+        - { label: "V, openSMILE", value: "[[os_v]]", ci: "[[os_v_ci]]" }
+        - { label: "V, MERT", value: "[[mt_v]]", ci: "[[mt_v_ci]]", key: true }
+        - { label: "A, openSMILE", value: "[[os_a]]", ci: "[[os_a_ci]]" }
+        - { label: "A, MERT", value: "[[mt_a]]", ci: "[[mt_a_ci]]", key: true }
+    side:
+      - { value: "[[c2_v]]", text: "valence (V), 10 of 10 folds" }
+      - { value: "[[c2_a]]", text: "arousal (A), 10 of 10 folds" }
+      - { value: "[ ? ]", text: "*[Efe: PANNs, issue 22]*" }
+    notes: "[Efe: own words] Ridge on both, so the difference comes from the features. Rater noise limits R² to about [[ceil_v]] / [[ceil_a]]. Delete the PANNs line if it is not ready."
+
+  - id: cost
+    layout: table
+    speaker: "Cem"
+    timing: 45
+    kicker: "Ablation"
+    assert: "Learning σ looked costly, but *the starting weights* explain the gap"
+    columns: ["ΔR²", "90 % interval", "Verdict"]
+    rows:
+      - { k: "Planned, valence", cells: ["−[[c4_v]]", "[[c4_v_ci]]", { v: "inconclusive", mark: warn }] }
+      - { k: "Planned, arousal", cells: ["−[[c4_a]]", "[[c4_a_ci]]", { v: "different", mark: no }] }
+      - { k: "Same start, valence (post hoc)", cells: ["[[tw_v]]", "[[tw_v_ci]]", { v: "equivalent", mark: yes }] }
+      - { k: "Same start, arousal (post hoc)", cells: ["[[tw_a]]", "[[tw_a_ci]]", { v: "equivalent", mark: yes }] }
+    legend: "MLP with σ minus the same MLP trained with squared error, openSMILE. Equivalent: inside ±0.02."
+    notes: "[Cem: own words] The last two rows were added after the result, so the planned verdict stays inconclusive overall."
+
+  - id: useful
+    layout: table
+    speaker: "Cem"
+    timing: 45
+    kicker: "Result 2"
+    assert: "σ is calibrated and *ranks errors*, but misses one of our own rules"
+    columns: ["Valence", "Arousal"]
+    rows:
+      - { k: "95 % interval covers", cells: [{ v: "[[cov_v]] %", mark: yes }, { v: "[[cov_a]] %", mark: yes }] }
+      - { k: "Ranks errors (σ, then baseline)", cells: [{ v: "[[au_v]] / [[au_v0]]", mark: yes }, { v: "[[au_a]] / [[au_a0]]", mark: yes }] }
+      - { k: "Beats a constant σ", cells: [{ v: "[[won_v]] of 10 folds", mark: yes }, { v: "[[won_a]] of 10 folds", mark: no }] }
+    legend: "openSMILE, β = 0. Ranking: squared error when unsure clips are dropped first; baseline: distance from the centre."
+    notes: "[Cem: own words] The third row is a primary criterion and it is not met, because arousal misses the 75 % rule."
+
+  - id: meaning
+    layout: table
+    speaker: "Can"
+    timing: 40
+    kicker: "Result 3"
+    assert: "What σ means depends on *what the model is trained on*"
+    columns: ["σ, V / A", "Single ratings in 95 % interval"]
+    rows:
+      - { k: "Trained on mean ratings", cells: ["[[sm_v]] / [[sm_a]]", { v: "[[m_v]] % / [[m_a]] %", mark: no }] }
+      - { k: "Trained on single ratings", cells: ["[[sr_v]] / [[sr_a]]", { v: "[[r_v]] % / [[r_a]] %", mark: yes }] }
+    caption: "Single ratings add the listeners' spread: s²(1 − 1/n) more variance. This follows from the maths, so it is a check."
+    notes: "[Can: own words] A σ trained on means describes the error of the mean, not a single listener."
+
+  - id: disagreement
+    layout: table
+    speaker: "Can"
+    timing: 50
+    kicker: "Result 4"
+    assert: "We found *no reliable evidence* that the model knows which clips divide listeners"
+    columns: ["Better folds, V / A", "p (Holm)", "Verdict"]
+    rows:
+      - { k: "From MERT features (low power)", cells: ["[[b_pv]] / [[b_pa]]", "[[b_holm]]", { v: "not supported", mark: no }] }
+      - { k: "From the two σ (low power)", cells: ["[[c_pv]] / [[c_pa]]", "[[c_holm]]", { v: "not supported", mark: no }] }
+    legend: "Beyond what the mean rating implies. Needed: at least 0.75 and p below 0.05."
+    notes: "[Can: own words] Do not say that the information is not there. A signal worth 5 % of the variance shows up in only [[b_det_v]] % / [[b_det_a]] % of simulated runs, and the target is noisy (reliability [[rel_v]] / [[rel_a]])."
+
+  - id: demo
+    layout: screen
+    speaker: "Can or Cem"
+    timing: 80
+    kicker: "Demo"
+    head: "Demo: one clip in, valence and arousal with σ out"
+    # Picture: put the file in slides/ and replace mockLabel with  image: demo.png
+    mockLabel: "[Can or Cem: demo recording or screenshot]"
+    callouts:
+      - { x: 20, y: 30, text: "[Clip: play a few seconds]" }
+      - { x: 50, y: 55, text: "[Input: command]" }
+      - { x: 80, y: 75, text: "[Output: V, A ± σ]" }
+    notes: "[Can or Cem: own words] Required by the course: a real run that shows input and output. Use a test-fold clip."
+
+  - id: cases
+    layout: table
+    speaker: "Emir"
+    timing: 45
+    kicker: "Successful and failed cases"
+    assert: "The worst misses are clips rated positive that we *predict as negative*"
+    columns: ["Valence", "Arousal", "What we hear"]
+    rows:
+      - { k: "Best: 1296", cells: [{ v: "[[g1_v]] → [[g1_vp]]", mark: yes }, "[[g1_a]] → [[g1_ap]]", "*[Emir: listen]*"] }
+      - { k: "Worst: 1010", cells: [{ v: "[[f1_v]] → −[[f1_vp]]", mark: no }, "[[f1_a]] → −[[f1_ap]]", "*[Emir: listen]*"] }
+      - { k: "Second: 262", cells: [{ v: "[[f2_v]] → −[[f2_vp]]", mark: no }, "[[f2_a]] → −[[f2_ap]]", "*[Emir: listen]*"] }
+      - { k: "Third: 189", cells: [{ v: "[[f3_v]] → −[[f3_vp]]", mark: no }, "[[f3_a]] → −[[f3_ap]]", "*[Emir: listen]*"] }
+    legend: "Rated → predicted. MERT, MLP with σ (β = 0). Picked by rule: smallest and largest errors."
+    notes: "[Emir: own words] Play a few seconds of one failure. Genres: 1296 country-folk, 1010 blues, soul and rock, 262 country, 189 classical."
+
+  - id: close
+    layout: close
+    speaker: "Emir"
+    timing: 40
+    kicker: "Conclusion"
+    assert: "Pretrained features help; σ is calibrated for *the model's error*"
+    points:
+      - "MERT raises R² by [[c2_v]] for valence and [[c2_a]] for arousal"
+      - "σ ranks errors; no reliable evidence that it shows disagreement"
+      - "*[All: future directions, same as in the report]*"
+    links: ["github.com/EmirC356/CS415-Project"]
+    notes: "[Emir: own words] One dataset, about ten raters per clip, no fine-tuning."
+
+  - id: refs
+    layout: refs
+    kicker: "Appendix"
+    appendix: true
+    notes: "Not shown in the video."
+    items:
+      - "Aljanaki, Yang, Soleymani. Developing a benchmark for emotional analysis of music (DEAM), 2017"
+      - "Eyben, Wöllmer, Schuller. openSMILE, ACM Multimedia, 2010"
+      - "Li et al. MERT: Acoustic music understanding model with large-scale self-supervised training, ICLR, 2024"
+      - "Seitzer et al. On the pitfalls of heteroscedastic uncertainty estimation, ICLR, 2022"
+      - "Stirn et al. Faithful heteroscedastic regression with neural networks, AISTATS, 2023"
+      - "Lakshminarayanan et al. Simple and scalable predictive uncertainty estimation using deep ensembles, NeurIPS, 2017"
