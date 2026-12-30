@@ -1,0 +1,172 @@
+% Skeleton of the final report. NOT a finished text: headings, tables and figures are in place, the
+% comments list facts to use, with their source. Each owner writes the section in their own words
+% (docs/framework.md, note at the top) and deletes the comments.
+%
+% Limit: 5 pages, appendix not counted (instructor, course forum, 28 Dec 2026). References were not
+% mentioned, so plan as if they count. Due 31 Dec 2026, 23:59, no late submissions.
+% All pooled numbers: 1,744 out-of-fold predictions, artist-grouped folds. The progress report used
+% means over folds (openSMILE ridge 0.372 instead of 0.383), so do not mix the two.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Music Emotion Recognition with Pretrained Audio Embeddings on DEAM}
+
+\author{\IEEEauthorblockN{Can Y\"uzbey, Cem \"Ozkul, Efe Kumru, Emir Ceylan}
+\IEEEauthorblockA{CS 415 Introduction to Deep Learning, Group 21, Sabanc\i\ University, Istanbul, Turkey\\
+\{can.yuzbey, cem.ozkul, efe.kumru, emir.ceylan\}@sabanciuniv.edu}}
+
+\maketitle
+
+\begin{abstract}
+TODO
+% Last, about 120 words: task, data fixes, MERT against openSMILE, what sigma is, what we could not show.
+\end{abstract}
+
+%======================================================================
+\section{Introduction}   % proposed owner: Efe
+%======================================================================
+TODO
+% Required: problem, context, motivation, challenges.
+% Reusable from main.tex: "Problem and Motivation".
+% - Two questions: (1) do pretrained features beat hand-crafted ones with the same head?
+%   (2) what does the sigma of a heteroscedastic head measure?
+% - Challenges: 1,744 clips, about 10 raters per clip, listeners disagree, artist leakage.
+
+%======================================================================
+\section{Related Work}   % proposed owner: Efe
+%======================================================================
+TODO
+% Reusable from main.tex (version of PR #10). New for the final report:
+% - Faithful heteroscedastic loss: stirn2023. PANNs: kong2020, only if C2b is reported.
+% - PR #10 removes unused entries from refs.bib. Keep stirn2023, kong2020, bouthillier2021 (P >= 0.75 rule).
+% - Cheuk 2020: SVR on openSMILE 0.32 / 0.64; the paper does not say whether artists are separated.
+
+%======================================================================
+\section{Proposed Approach}
+%======================================================================
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.95\textwidth]{fig_final_approach}
+\caption{TODO}
+\label{fig:approach}
+\end{figure*}
+
+\subsection{Data and Protocol}   % proposed owner: Emir
+TODO
+% - 2013 (744) and 2014 (1,000) excerpts of 45 s; ratings mapped to [-1,1]; 898 artists. [main.tex, Data]
+% - Two defects in the 2013 part, both corrected: static V and A swapped (crossed correlations 0.96 / 0.95),
+%   openSMILE files cover the full song instead of the excerpt. [data/audit/va_swap_report.md, main.tex]
+%   fig_va_swap shows the swap in one column, if there is space.
+% - Artist-grouped, quadrant-stratified 10 folds; fold k tests, fold k+1 validates, 8 train.
+% - Decisions: P(A>B) >= 0.75 over folds, artist-grouped bootstrap, Holm. Rules written before the runs. [framework 4.2, 4.4]
+
+\subsection{Features and Heads}   % proposed owner: Cem
+TODO
+% - openSMILE: 520-d. MERT: 5 s windows at 24 kHz, window mean.
+% - Ridge: layer and alpha chosen on validation, per fold and dimension. The MLPs on MERT use layer 7 throughout; write
+%   "fixed at layer 7, not selected on validation data" (Cem, PR #11).
+% - MLP: 128 hidden units, LayerNorm, GELU, dropout 0.2. sigma = s_min + (s_max - s_min) sigmoid(z), s_min = 0.01,
+%   s_max = 2 sd(y_train). 15 warm-up epochs with MSE, then beta-NLL (0.5 and 0) or the faithful loss. Early stopping on plain NLL.
+% - Ensemble of 5 seeds: variance = mean member variance + variance of the member means.
+
+\subsection{What $\sigma$ Can Measure}   % proposed owner: Can
+TODO
+% Required: mathematical formulation. Equations to use (the first is already in main.tex):
+% - trained on the mean rating:       E[(ybar - f)^2] = (mu - f)^2 + s^2/n
+% - trained on individual ratings:    E[(y - f)^2]    = (mu - f)^2 + s^2
+% - the difference of the two:        s^2 (1 - 1/n)   [docs/h2c_protocol.md]
+
+%======================================================================
+\section{Results and Discussion}
+%======================================================================
+\input{tables/tab_final_accuracy}
+
+\subsection{Do Pretrained Features Help?}   % proposed owner: Efe
+TODO
+% - Ridge, MERT minus openSMILE: dR2 +0.190 [0.156, 0.224] V, +0.082 [0.057, 0.107] A; 10/10 folds in both. C2 met. [criteria.md]
+% - Random instead of artist-grouped folds, pooled R2: openSMILE ridge 0.396 / 0.677, SVR 0.416 / 0.699, MERT ridge 0.591 / 0.765.
+%   [metrics_v2.md] The gain of MERT is not an effect of artist leakage.
+% - Reliability of the mean rating, i.e. the ceiling for R2: 0.79 / 0.85. [data/audit/audit_report.md]
+% - C2b (MERT against PANNs): no predictions yet, "not run" unless panns_ridge arrives. Then add it to HEADS/FEATURES in
+%   make_final_assets.py, otherwise do not mention PANNs as a result.
+
+\subsection{Does Learning $\sigma$ Cost Accuracy?}   % proposed owner: Cem; this is the ablation
+TODO
+% - Rule fixed beforehand (C4, openSMILE, beta = 0.5 against the MSE twin): dR2 -0.025, 90 % CI [-0.042, -0.009] V (inconclusive);
+%   -0.028 [-0.037, -0.021] A (different). C4 stays inconclusive. [criteria.md]
+% - Post hoc: with the same initialisation of the output layer, +0.005 [-0.009, 0.019] V, +0.001 [-0.007, 0.008] A, both equivalent.
+%   Do NOT write that the heteroscedastic loss costs accuracy. [stirn.md, section 4]
+% - The faithful loss is also equivalent to the matched twin, on both feature sets. [stirn.md, section 4]
+
+\input{tables/tab_final_sigma}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=\textwidth]{fig_final_sigma}
+\caption{TODO}
+% Content: beta = 0 heads, 5-seed ensembles. (a) coverage of central intervals. (b, c) RMSE of the clips that are kept when
+% the least certain ones are dropped, ordered by sigma or by the distance of the prediction from the centre.
+\label{fig:sigma}
+\end{figure*}
+
+\subsection{Is $\sigma$ Useful?}   % proposed owner: Cem
+TODO
+% - Coverage is inside the bands for every head. [Table tab:sigma]
+% - C5 is NOT met: on openSMILE, the NLL beats a constant sigma in 9-10/10 folds for V but only 6-7/10 for A (rule: 75 %).
+%   This replaces the NLL argument of the progress report, which used another reference.
+% - C7 is met on openSMILE: sigma orders the errors better than the distance from the centre. rho(sigma,|e|) is small (0.11-0.17);
+%   a perfectly calibrated sigma with this little spread would only reach about 0.15-0.17. [metrics_v2.md]
+% - On MERT, rho(sigma,|e|) is 0.06-0.10 for the beta heads. C5 and C7 were defined on openSMILE only; call MERT descriptive.
+% - Parts of the learned variance, unique R2 of the seed-ensemble variance: openSMILE 0.000-0.019, MERT 0.030-0.122. Label noise s^2/n:
+%   at most 0.011. Most of sigma is not explained by these terms. [PR #9]
+
+\input{tables/tab_final_cases}
+
+\subsection{Does $\sigma$ Measure Listener Disagreement?}   % proposed owner: Can
+TODO
+% - Split-half reliability of the listener sd s: 0.00 / 0.04 raw, 0.21 / 0.13 rater-adjusted. [audit_report.md]
+% - Probe (H2b): MERT predicts the mean better than random MERT in 10/10 folds, but s beyond the mean only in 7/10 (V) and 6/10 (A)
+%   folds, Holm p = 0.275. Not supported. A signal worth 5 % of Var(s) would be found in only 50 % / 22 % of runs. [h2b_reading.md]
+% - Two targets (H2c): the 95 % interval covers 60 % / 57 % of single ratings when trained on mean ratings, 95 % / 95 % when trained on
+%   individual ratings. This follows from the equations, so it is a check, not a finding. [h2c.md]
+% - Which clips divide listeners, beyond the mean: P = 0.75 in both dimensions, Holm p = 0.203. Not supported. [h2c.md]
+% - Wording: "no reliable evidence, low power". NOT "there is no such information".
+
+\subsection{Successful and Failed Cases}   % proposed owner: Emir
+TODO
+% Required: qualitative successful and unsuccessful cases. Table tab:cases, picked by rule (three smallest and three largest errors).
+% - All three failures were rated positive in both dimensions and predicted negative in both.
+% - Listen to the clips before explaining them; the table alone does not show why they fail.
+
+%======================================================================
+\section{Conclusion}   % proposed owner: whoever puts the text together
+%======================================================================
+TODO
+% Required: main points, findings, future directions. Limits to name: one dataset, about 10 raters per clip, fixed MLP settings,
+% MERT layer 7 not selected, low power for disagreement. Not done: fine-tuning (LP-FT).
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\appendices
+\section{Contributions}   % everybody checks their own line
+TODO
+% From the git history and issue #14; correct what is wrong, add report and video work.
+% - Can: data audit and label file, rater reliability, MERT, random-MERT and PANNs extraction, MERT ridge, probe (H2b), heads on
+%   individual ratings (H2c), reviews.
+% - Cem: MSE and heteroscedastic MLPs, beta-NLL and faithful loss, seed ensembles, runs on both feature sets, matched twin, exact C5.
+% - Efe: openSMILE features, ridge and SVR baselines, label swap and excerpt fixes, progress report, references.
+% - Emir: artist-grouped and random folds with integrity test, evaluation scripts, criteria report, validation-fold predictions.
+
+\end{document}
