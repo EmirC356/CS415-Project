@@ -31,7 +31,7 @@ LABELS, FOLDS, PRED = ROOT / "data/interim/labels_fixed.csv", ROOT / "splits/fol
 HEADS = [("ridge", "Ridge"), ("svr", "SVR"), ("deterministic_mlp", "MLP, MSE"),
          ("hetero_b0.5", r"MLP, $\beta{=}0.5$"), ("hetero_b0", r"MLP, $\beta{=}0$"), ("hetero_stirn", "MLP, faithful")]
 FEATURES = [("opensmile", "openSMILE"), ("mert", "MERT")]
-ACC_FEATURES = [FEATURES[0], ("panns", "PANNs"), FEATURES[1]]  # PANNs has a ridge head only (C2b)
+ACC_FEATURES = [FEATURES[0], ("panns", "PANNs"), FEATURES[1]]  # heads with sigma: results/panns_sigma.md
 CASES = "mert_hetero_b0"
 N_BOOT = 1000
 COLOR = {"opensmile": "#2a78d6", "mert": "#eb6834"}
