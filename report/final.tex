@@ -51,13 +51,25 @@ Along the way we found and corrected two errors in the 2013 part of DEAM, which 
 main comparisons, and we also report the ones that were not met.
 
 %======================================================================
-\section{Related Work}   % proposed owner: Efe
+\section{Related Work}
 %======================================================================
-TODO
-% Reusable from main.tex (version of PR #10). New for the final report:
-% - Faithful heteroscedastic loss: stirn2023. PANNs: kong2020, only if C2b is reported.
-% - PR #10 removes unused entries from refs.bib. Keep stirn2023, kong2020, bouthillier2021 (P >= 0.75 rule).
-% - Cheuk 2020: SVR on openSMILE 0.32 / 0.64; the paper does not say whether artists are separated.
+\textbf{Emotion from audio.} DEAM grew out of the MediaEval ``Emotion in Music'' tasks and comes with openSMILE features~\cite{aljanaki2017}. A common baseline is a
+regression model on such features. Cheuk \emph{et al.}~\cite{cheuk2020} report $R^2=0.32$ for valence and $0.64$ for arousal with an SVR on DEAM. They do not say whether
+artists were kept apart, so we use these values only for orientation.
+
+\textbf{Pretrained features.} With few labels, it is attractive to reuse a large pretrained network and train only a small model on top. MERT~\cite{li2024mert} learns from
+unlabelled music, and its authors test it on emotion regression with frozen features. PANNs~\cite{kong2020} are convolutional networks trained to tag general audio.
+Comparing the two shows whether pretraining on music matters, or pretraining as such.
+
+\textbf{Learning an uncertainty.} A network can output a variance next to its prediction and be trained with the Gaussian likelihood. This can harm the prediction itself,
+because badly predicted samples then receive smaller updates. The $\beta$-NLL~\cite{seitzer2022} weakens this effect, and the faithful loss~\cite{stirn2023} is built
+so that the mean is learned as in ordinary regression. We test both.
+
+\textbf{Uncertainty and listeners.} Closest to our second question, Watcharasupat \emph{et al.}~\cite{watcharasupat2025} find on DEAM that several methods predict the mean
+rating well but not how much the raters disagree. We add two things: we measure how reliably this disagreement can be determined from ten raters at all, and we
+train the same head once on mean ratings and once on individual ratings.
+
+\textbf{Comparing models.} The choice of data split alone can change which model looks better~\cite{bouthillier2021}. We therefore compare models fold by fold instead of on one test set.
 
 %======================================================================
 \section{Proposed Approach}
