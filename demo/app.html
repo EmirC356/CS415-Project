@@ -1,0 +1,58 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>How does this song feel?</title>
+<style>
+:root{--ink:#17201f;--soft:#5d6967;--line:#d5dcda;--bg:#f4f7f6;--card:#fff;--p:#d9531e;--l:#1f62b5}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.45 -apple-system,"Segoe UI",Helvetica,Arial,sans-serif}
+main{max-width:1240px;margin:0 auto;padding:20px 28px 20px;display:grid;grid-template-columns:minmax(0,1fr) minmax(0,470px);gap:22px 40px}
+header{grid-column:1/-1}h1{font-size:32px;line-height:1.15;margin:0;letter-spacing:-.02em}header p{margin:6px 0 0;color:var(--soft)}
+#drop{border:2px dashed #9fb0ac;border-radius:12px;padding:20px;text-align:center;background:var(--card);cursor:pointer;display:block}
+#drop.over{border-color:var(--p);background:#fff5f0}#drop b{font-size:19px}#drop span{color:var(--soft);display:block;font-size:15px}#file{position:absolute;opacity:0;width:1px;height:1px}
+#file:focus-visible+#drop,button:focus-visible{outline:3px solid var(--l);outline-offset:2px}
+#menu{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:12px}button{font:inherit;color:inherit;cursor:pointer;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:10px 14px;text-align:left}
+button:hover{border-color:#8fa19d}button small{display:block;color:var(--soft);font-size:14px}button.on{border-color:var(--ink);box-shadow:inset 0 0 0 1px var(--ink)}button:disabled{opacity:.55;cursor:default}
+#song{margin-top:22px;min-height:285px}#title{font-size:21px;font-weight:650;margin:0 0 2px;overflow-wrap:anywhere}#sub{color:var(--soft);margin:0 0 10px}
+#wave{width:100%;height:84px;display:block;cursor:pointer}#ctl{display:flex;gap:14px;align-items:center;margin-top:10px}#play{background:var(--ink);color:#fff;border-color:var(--ink);min-width:112px;text-align:center;font-weight:600}
+#clock{font-variant-numeric:tabular-nums;color:var(--soft)}#how{margin:18px 0 0;padding:0;list-style:none;border-top:1px solid var(--line)}#how li{display:flex;justify-content:space-between;gap:16px;padding:8px 0;border-bottom:1px solid var(--line)}#how span:last-child{color:var(--soft);text-align:right}
+#plane{width:100%;display:block;background:var(--card);border-radius:12px;border:1px solid var(--line)}#say{font-size:22px;font-weight:650;line-height:1.25;margin:14px 0 4px;min-height:30px}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}td,th{padding:6px 0;text-align:right;border-bottom:1px solid var(--line);font-weight:400}th:first-child,td:first-child{text-align:left}thead th{color:var(--soft);font-size:15px}td.n{font-size:21px;font-weight:650}.lis{color:var(--l)}
+#reveal{margin-top:14px;border-color:var(--l);color:var(--l);font-weight:600;width:100%;text-align:center}[hidden]{display:none!important}
+@media(max-width:860px){main{grid-template-columns:minmax(0,1fr);padding:18px 16px}#menu{grid-template-columns:1fr}}
+</style></head><body><main>
+<header><h1>How does this song feel?</h1><p>Group 21. A frozen MERT and small networks trained on 1,744 rated clips.</p></header>
+<section><input id="file" type="file" accept="audio/*,.mp3,.ogg,.wav,.flac"><label id="drop" for="file"><b>Drop any song here</b><span>or click to choose a file</span></label><div id="menu"></div>
+<div id="song" aria-live="polite"><p id="title">No song yet</p><p id="sub">Drop a file or pick one of the songs above.</p>
+<div id="body" hidden><svg id="wave" viewBox="0 0 720 84" preserveAspectRatio="none"></svg><div id="ctl"><button id="play">Play</button><span id="clock"></span></div><ul id="how"></ul></div></div></section>
+<section><svg id="plane" viewBox="0 0 540 500" role="img" aria-label="Valence and arousal plane"></svg><p id="say"></p>
+<table id="tab" hidden><thead><tr><th></th><th>prediction</th><th>± σ</th><th class="lis" id="lh" hidden>listeners</th></tr></thead><tbody id="rows"></tbody></table><button id="reveal" hidden>Show what the listeners said</button></section>
+</main><audio id="au"></audio><script>
+const $=i=>document.getElementById(i),au=$("au"),X=v=>270+v*228,Y=a=>248-a*214,f=v=>(v<0?"−":"+")+Math.abs(v).toFixed(2);let d=null,shown=false,busy=false;
+const base=()=>`<rect width="540" height="500" fill="none"/><g stroke="#d5dcda"><path d="M42 248H498M270 34V462"/><rect x="42" y="34" width="456" height="428" fill="none"/></g>
+<g font-size="15" fill="#6d7a77"><text x="52" y="56">tense, angry</text><text x="488" y="56" text-anchor="end">happy, excited</text><text x="52" y="452">sad, gloomy</text><text x="488" y="452" text-anchor="end">calm, content</text></g>
+<g font-size="15" fill="#17201f"><text x="270" y="486" text-anchor="middle">valence: negative to positive</text><text transform="translate(26 248) rotate(-90)" text-anchor="middle">arousal: calm to energetic</text></g>`;
+function idx(){if(!d)return 0;const t=au.currentTime;if(!t&&au.paused)return d.steps.length-1;return Math.min(d.steps.length-1,Math.max(0,Math.floor(t/5)-1+(t>=d.seconds-.3?9:0)))}
+function draw(){let h=base();if(d){const i=idx(),s=d.steps[i],last=i==d.steps.length-1,hear=au.currentTime>0&&au.currentTime<5&&!last;
+ if(!hear){h+=`<ellipse cx="${X(s.mu[0])}" cy="${Y(s.mu[1])}" rx="${s.sigma[0]*228}" ry="${s.sigma[1]*214}" fill="#d9531e" fill-opacity=".13" stroke="#d9531e"/>`;
+ h+=`<polyline fill="none" stroke="#d9531e" stroke-opacity=".45" stroke-width="2" points="${d.steps.slice(0,i+1).map(q=>X(q.mu[0])+","+Y(q.mu[1])).join(" ")}"/>`;
+ if(last)h+=d.nets.map(q=>`<circle cx="${X(q[0])}" cy="${Y(q[1])}" r="3.2" fill="#17201f" fill-opacity=".5"/>`).join("");
+ if(shown)h+=`<path d="M${X(d.true[0])} ${Y(d.true[1])-15}l15 15-15 15-15-15z" fill="none" stroke="#1f62b5" stroke-width="4"/>`;
+ h+=`<circle cx="${X(s.mu[0])}" cy="${Y(s.mu[1])}" r="8.5" fill="#d9531e" stroke="#fff" stroke-width="2"/>`}
+ $("say").textContent=hear?"Listening to the first 5 seconds":last?"Sounds "+d.words+".":`After ${s.t} seconds`;
+ $("lh").hidden=!shown;$("rows").innerHTML=["Valence","Arousal"].map((n,j)=>`<tr><td>${n}</td><td class="n">${hear?"":f(s.mu[j])}</td><td>${hear?"":s.sigma[j].toFixed(2)}</td>${shown?`<td class="n lis">${f(d.true[j])}</td>`:""}</tr>`).join("");
+ $("reveal").hidden=!d.true||shown||!last;
+ const x=au.currentTime/d.seconds;$("wave").innerHTML=d.peaks.map((q,k)=>`<rect x="${k*3}" y="${42-q*40}" width="2" height="${Math.max(1,q*80)}" fill="${k/240<x?"#d9531e":"#a9b7b4"}"/>`).join("");
+ $("clock").textContent=`${Math.floor(au.currentTime)} of ${Math.round(d.seconds)} s`}
+ $("plane").innerHTML=h}
+function loop(){draw();if(!au.paused)requestAnimationFrame(loop)}
+async function go(name,req){if(busy)return;busy=true;au.pause();d=null;shown=false;$("body").hidden=$("tab").hidden=$("reveal").hidden=true;$("say").textContent="";$("title").textContent=name;draw();
+ document.querySelectorAll("#menu button").forEach(b=>b.disabled=true);const t0=performance.now(),tick=setInterval(()=>$("sub").textContent=`The model is working: ${((performance.now()-t0)/1000).toFixed(1)} s`,100);let r;
+ try{r=await(await req()).json()}catch(e){r={error:"The demo server does not answer. Start demo/app.py again."}}
+ clearInterval(tick);busy=false;document.querySelectorAll("#menu button").forEach(b=>b.disabled=false);
+ if(r.error){$("sub").textContent=r.error;return}
+ d=r;au.src=d.audio;$("title").textContent=d.name;$("sub").textContent=`The model heard ${Math.round(d.seconds)} seconds`+(d.start?`, from second ${d.start} of the song`:"");
+ $("how").innerHTML=[["MERT turned the sound into numbers",`${d.windows} windows × 768, ${d.time_mert} s`],[`${d.nets.length} networks predicted, one dark dot each`,`${d.time_heads} s`],...(d.fold===null?[]:[["Never heard this artist in training","the 5 networks of test fold "+d.fold]])].map(q=>`<li><span>${q[0]}</span><span>${q[1]}</span></li>`).join("");
+ $("body").hidden=$("tab").hidden=false;draw()}
+$("play").onclick=()=>au.paused?au.play():au.pause();au.onplay=()=>{$("play").textContent="Pause";loop()};au.onpause=()=>{$("play").textContent="Play";draw()};
+$("wave").onclick=e=>{const b=$("wave").getBoundingClientRect();au.currentTime=(e.clientX-b.left)/b.width*d.seconds;draw()};$("reveal").onclick=()=>{shown=true;draw()};
+const up=q=>q&&go(q.name.replace(/\.[^.]+$/,""),()=>{document.querySelectorAll("#menu button").forEach(b=>b.classList.remove("on"));return fetch("/upload",{method:"POST",headers:{"X-Name":encodeURIComponent(q.name)},body:q})});
+$("file").onchange=e=>{up(e.target.files[0]);e.target.value=""};const D=$("drop");["dragover","dragenter"].forEach(n=>addEventListener(n,e=>{e.preventDefault();D.classList.add("over")}));["dragleave","drop"].forEach(n=>addEventListener(n,e=>{e.preventDefault();D.classList.remove("over")}));addEventListener("drop",e=>up(e.dataTransfer.files[0]));
+fetch("/menu").then(r=>r.json()).then(m=>m.forEach(s=>{const b=document.createElement("button");b.textContent=s.name;const k=document.createElement("small");k.textContent=s.kind;b.append(k);b.onclick=()=>{if(busy)return;document.querySelectorAll("#menu button").forEach(q=>q.classList.toggle("on",q==b));go(s.name,()=>fetch("/song?id="+s.id))};$("menu").append(b)}));draw();
+</script></body></html>
