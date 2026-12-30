@@ -124,7 +124,7 @@ within $\pm0.02$. By this rule $\sigma$ looks expensive: $-0.025$ $[-0.042,-0.00
 which is not equivalent.
 
 An internal review then found that the two networks differ in more than the loss. The output layer of the heads with $\sigma$ starts from weights about 2.4 times
-larger. We retrained ``MLP, MSE'' from the same larger weights, and its own $R^2$ fell from $0.394$/$0.705$ to $0.365$/$0.676$. Against this matched
+larger. We retrained ``MLP, MSE'' with equally large starting weights, and its own $R^2$ fell from $0.394$/$0.705$ to $0.365$/$0.676$. Against this matched
 network, $\beta=0.5$ is equivalent in both dimensions: $+0.005$ $[-0.009,0.019]$ and $+0.001$ $[-0.007,0.008]$. The starting weights explain the gap, not the loss.
 Because we looked for this after seeing the first result, it is a post hoc check, and the verdict of the original rule stays inconclusive.
 
