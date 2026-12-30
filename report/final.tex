@@ -88,11 +88,15 @@ train the same head once on mean ratings and once on individual ratings.
 \subsection{Data and Protocol}   % proposed owner: Emir
 TODO
 % - 2013 (744) and 2014 (1,000) excerpts of 45 s; ratings mapped to [-1,1]; 898 artists. [main.tex, Data]
-% - Two defects in the 2013 part, both corrected: static V and A swapped (crossed correlations 0.96 / 0.95),
-%   openSMILE files cover the full song instead of the excerpt. [data/audit/va_swap_report.md, main.tex]
-%   fig_va_swap shows the swap in one column, if there is space.
+% - The two defects in the 2013 part are written out below (Efe).
 % - Artist-grouped, quadrant-stratified 10 folds; fold k tests, fold k+1 validates, 8 train.
 % - Decisions: P(A>B) >= 0.75 over folds, artist-grouped bootstrap, Holm. Rules written before the runs. [framework 4.2, 4.4]
+
+We found two errors in the 2013 part and corrected both. First, valence and arousal are swapped in the clip ratings of all 744 clips. Their averaged second-by-second
+annotations show it: rated valence correlates with annotated arousal at $0.96$, and rated arousal with annotated valence at $0.95$. In the 2014 part each dimension matches itself
+($0.91$ and $0.94$). Second, the supplied openSMILE files describe the full song, while listeners rated 45\,s of it. We cut them to the excerpt and checked its
+position on 21 clips against the audio. With both corrections, $R^2$ of the ridge baseline changes from $0.46$/$0.50$ to $0.38$/$0.68$ for valence/arousal. The higher
+value for valence was an artefact: for the 2013 clips the model was predicting arousal.
 
 \subsection{Features and Heads}   % proposed owner: Cem
 Each clip becomes one feature vector that stays frozen. openSMILE~\cite{eyben2010} gives 520 hand-crafted statistics of pitch, loudness, spectrum and voice
