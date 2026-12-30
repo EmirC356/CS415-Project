@@ -1,0 +1,24 @@
+# Demo: one song in, valence and arousal ± σ out
+
+```bash
+python demo/predict.py song.mp3 --plot song.png                       # any song, middle 45 s
+python demo/predict.py song.mp3 --start 30                            # another 45 s
+python demo/predict.py --clip 1296 --audio data/raw/DEAM_audio        # a DEAM clip, with the listeners' rating
+```
+
+- **Same pipeline as in the report:** 24 kHz audio, 5 s windows, frozen MERT-v1-95M, mean of layer 7, network with σ (β = 0), five seeds.
+- **No leakage:** a DEAM clip is scored only by the models of its test fold, which never saw the clip or its artist. Any other song is scored by the models of all ten folds.
+- **Weights:** `cache/demo_weights`, 50 files, about 20 MB, not in git. The docstring of `predict.py` shows how to make them; copying the folder is enough.
+- The first run downloads MERT (about 400 MB). After that, a song takes 10-20 s on a laptop.
+
+## Checked examples
+
+| input | valence | arousal | listeners |
+|---|---|---|---|
+| DEAM 1296, *Everybody Loves Me*: smallest error in the final report | 0.00 ± 0.18 | +0.22 ± 0.14 | 0.00 / +0.23 |
+| DEAM 1010, *Bad Trip*: largest error in the final report | −0.31 ± 0.26 | −0.10 ± 0.21 | +0.38 / +0.38 |
+| *Gymnopédie No. 1*, dark version by SamuelFJohanns (Pixabay) | −0.37 ± 0.18 | −0.55 ± 0.19 | not rated |
+| *The Entertainer*, orchestral remix by nesrality (Pixabay) | −0.07 ± 0.21 | −0.06 ± 0.21 | not rated |
+
+The two DEAM rows agree with the table of best and worst clips in the report. *The Entertainer* stays close to neutral in every 45 s section of the song (V −0.11 to +0.02,
+A −0.12 to +0.02), although it sounds cheerful. There is no listener rating for it, so this is an impression, not a measured error.
