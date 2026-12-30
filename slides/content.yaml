@@ -31,22 +31,9 @@ facts:
     mt_a_ci: { file: report/tables/tab_final_accuracy.tex, match: 'MERT & Ridge & (?:[^&]+& ){3}[\d.]+ (\[[^\]]+\])' }
     c2_v: { file: results/criteria.md, match: '\| C2 \|.*?V: P.*?pooled ΔR² (\+[\d.]+)' }
     c2_a: { file: results/criteria.md, match: '\| C2 \|.*?A: P.*?pooled ΔR² (\+[\d.]+)' }
-    c4_v: { file: results/criteria.md, match: '\| C4 \|.*?V: ΔR² -([\d.]+)' }
-    c4_v_ci: { file: results/criteria.md, match: '\| C4 \|.*?V: ΔR² [-\d.]+, 90 % CI (\[[^\]]+\]) → inconclusive' }
-    c4_a: { file: results/criteria.md, match: '\| C4 \|.*?A: ΔR² -([\d.]+)' }
-    c4_a_ci: { file: results/criteria.md, match: '\| C4 \|.*?A: ΔR² [-\d.]+, 90 % CI (\[[^\]]+\]) → different' }
     tw_v: { file: results/stirn.md, match: 'the C4 head\) \| (\+[\d.]+)' }
-    tw_v_ci: { file: results/stirn.md, match: 'the C4 head\) \| \+[\d.]+ (\[[^\]]+\]), equivalent' }
     tw_a: { file: results/stirn.md, match: 'the C4 head\) \| [^|]+\| (\+[\d.]+)' }
-    tw_a_ci: { file: results/stirn.md, match: 'the C4 head\) \| [^|]+\| \+[\d.]+ (\[[^\]]+\]), equivalent' }
-    cov_v: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & V & [\d.]+ & ([\d.]+)', scale: 100, digits: 0 }
-    cov_a: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & A & [\d.]+ & ([\d.]+)', scale: 100, digits: 0 }
-    won_v: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & V & .*? (\d+)/10' }
     won_a: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & A & .*? (\d+)/10' }
-    au_v: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & V & .*?/10 & [\d.]+ & ([\d.]+)' }
-    au_v0: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & V & .*?/10 & [\d.]+ & [\d.]+ & ([\d.]+)' }
-    au_a: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & A & .*?/10 & [\d.]+ & ([\d.]+)' }
-    au_a0: { file: report/tables/tab_final_sigma.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & A & .*?/10 & [\d.]+ & [\d.]+ & ([\d.]+)' }
     m_v: { file: results/h2c.md, match: '\| 0\.5 \| V \| mean ratings \| [\d.]+ \| [\d.]+ / ([\d.]+)', scale: 100, digits: 0 }
     m_a: { file: results/h2c.md, match: '\| 0\.5 \| A \| mean ratings \| [\d.]+ \| [\d.]+ / ([\d.]+)', scale: 100, digits: 0 }
     r_v: { file: results/h2c.md, match: '\| 0\.5 \| V \| single ratings \| [\d.]+ \| [\d.]+ / ([\d.]+)', scale: 100, digits: 0 }
@@ -79,6 +66,22 @@ facts:
     f3_vp: { file: report/tables/tab_final_cases.tex, match: '189 & [^&]+& [\d.]+ / \$-\$([\d.]+)' }
     f3_a: { file: report/tables/tab_final_cases.tex, match: '189 & [^&]+&[^&]+& ([\d.]+) /' }
     f3_ap: { file: report/tables/tab_final_cases.tex, match: '189 & [^&]+&[^&]+& [\d.]+ / \$-\$([\d.]+)' }
+    tw0_v: { file: results/stirn.md, match: '\| openSMILE \| ([\d.]+) / [\d.]+ \| [\d.]+ / [\d.]+ \| [\d.]+ / [\d.]+ \| [\d.]+ / [\d.]+' }
+    tw0_a: { file: results/stirn.md, match: '\| openSMILE \| [\d.]+ / ([\d.]+) \| [\d.]+ / [\d.]+ \| [\d.]+ / [\d.]+ \| [\d.]+ / [\d.]+' }
+    tw1_v: { file: results/stirn.md, match: '\| openSMILE \| [\d.]+ / [\d.]+ \| ([\d.]+) / [\d.]+ \| [\d.]+ / [\d.]+ \| [\d.]+ / [\d.]+' }
+    tw1_a: { file: results/stirn.md, match: '\| openSMILE \| [\d.]+ / [\d.]+ \| [\d.]+ / ([\d.]+) \| [\d.]+ / [\d.]+ \| [\d.]+ / [\d.]+' }
+    b5_v: { file: results/stirn.md, match: '\| openSMILE \| [\d.]+ / [\d.]+ \| [\d.]+ / [\d.]+ \| [\d.]+ / [\d.]+ \| ([\d.]+) / [\d.]+' }
+    b5_a: { file: results/stirn.md, match: '\| openSMILE \| [\d.]+ / [\d.]+ \| [\d.]+ / [\d.]+ \| [\d.]+ / [\d.]+ \| [\d.]+ / ([\d.]+)' }
+    mb0_v: { file: report/tables/tab_final_accuracy.tex, match: 'MERT & MLP, \$\\beta\{=\}0\$ & ([\d.]+)' }
+    mb0_a: { file: report/tables/tab_final_accuracy.tex, match: 'MERT & MLP, \$\\beta\{=\}0\$ & (?:[^&]+& ){3}([\d.]+)' }
+    mm_v: { file: report/tables/tab_final_accuracy.tex, match: 'MERT & MLP, MSE & ([\d.]+)' }
+    mm_a: { file: report/tables/tab_final_accuracy.tex, match: 'MERT & MLP, MSE & (?:[^&]+& ){3}([\d.]+)' }
+    ob0_v: { file: report/tables/tab_final_accuracy.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & ([\d.]+)' }
+    ob0_a: { file: report/tables/tab_final_accuracy.tex, match: 'openSMILE & MLP, \$\\beta\{=\}0\$ & (?:[^&]+& ){3}([\d.]+)' }
+    mcov_v: { file: report/tables/tab_final_sigma.tex, match: 'MERT & MLP, \$\\beta\{=\}0\$ & V & [\d.]+ & ([\d.]+)', scale: 100, digits: 0 }
+    mwon_v: { file: report/tables/tab_final_sigma.tex, match: 'MERT & MLP, \$\\beta\{=\}0\$ & V & .*? (\d+)/10' }
+    mcov_a: { file: report/tables/tab_final_sigma.tex, match: 'MERT & MLP, \$\\beta\{=\}0\$ & A & [\d.]+ & ([\d.]+)', scale: 100, digits: 0 }
+    mwon_a: { file: report/tables/tab_final_sigma.tex, match: 'MERT & MLP, \$\\beta\{=\}0\$ & A & .*? (\d+)/10' }
 
 slides:
   - id: title
@@ -169,34 +172,112 @@ slides:
       - { value: "[ ? ]", text: "*[Efe: PANNs, issue 22]*" }
     notes: "[Efe: own words] Ridge on both, so the difference comes from the features. Rater noise limits R² to about [[ceil_v]] / [[ceil_a]]. Delete the PANNs line if it is not ready."
 
+  - id: sigma-head
+    layout: flow
+    speaker: "Cem"
+    timing: 15
+    kicker: "The model with σ"
+    assert: "We train *a small network* on top of a frozen one"
+    steps:
+      - { k: "INPUT", title: "Song", text: "audio" }
+      - { k: "FROZEN", title: "MERT", text: "already trained on music, we do not change it" }
+      - { k: "TRAINED", title: "Small network", text: "768 numbers in, 128 hidden units", key: true }
+      - { k: "OUTPUT", title: "Guess ± range", text: "for valence and arousal" }
+    caption: "Transfer learning: we reuse what MERT knows and train only the last part on the listeners' ratings."
+    notes: "I'm Cem, and my part was making our model say how sure it is. We start with MERT, a large model that has already learned from a lot of music. We keep it frozen, and it turns each song into 768 numbers. On top, we train a small network that gives a guess and a range around it. That's transfer learning: we reuse what MERT knows and train only the last part."
+
+  - id: one-number
+    layout: screen
+    speaker: "Cem"
+    timing: 15
+    kicker: "9 Ghosts I, Nine Inch Nails"
+    head: "One number does not say how sure the model is"
+    image: cem_number.png
+    callouts:
+      - { x: 62, y: 48, text: "The guess: slightly positive" }
+      - { x: 30, y: 55, text: "Sure, or just guessing?" }
+    notes: "Here's why the range matters. This is 9 Ghosts I, by Nine Inch Nails. We asked our model how positive it sounds, from minus one to plus one, and it said 0.10. So, slightly positive. But that number alone doesn't say whether the model is nearly sure or just guessing."
+
+  - id: a-range
+    layout: screen
+    speaker: "Cem"
+    timing: 15
+    kicker: "9 Ghosts I, Nine Inch Nails"
+    head: "So the model also gives a range"
+    image: cem_range.png
+    callouts:
+      - { x: 65, y: 28, text: "Blue: the 95 % range" }
+      - { x: 55, y: 80, text: "Line: the guess" }
+      - { x: 48, y: 54, text: "Dot: the listeners" }
+    notes: "Now it gives a range too. The blue area is where it expects the listeners' rating to be, nineteen times out of twenty. The black dot is what listeners really gave, also 0.10. The model learns the width from its own errors in training: narrow when it expects to be close, wide when it doesn't. In practice we train five of these networks and combine them, because a single one is too sure of itself."
+
+  - id: twenty-songs
+    layout: screen
+    speaker: "Cem"
+    timing: 15
+    kicker: "20 songs picked at random"
+    head: "About 95 % of ratings land inside"
+    image: cem_twenty.png
+    callouts:
+      - { x: 8, y: 20, text: "Bar: the range" }
+      - { x: 84, y: 58, text: "Dot: the listeners" }
+      - { x: 20, y: 68, text: "All clips: [[mcov_v]] % inside" }
+    notes: "Here are twenty songs picked at random. Each bar is the model's range and each dot is the listeners. All twenty dots land inside, and over all 1,744 songs it's about 95 percent, which is what we asked for."
+
+  - id: warned
+    layout: screen
+    speaker: "Cem"
+    timing: 15
+    kicker: "Are, Oaxacan: how energetic?"
+    head: "Wrong, but the wide range warned us"
+    image: cem_warned.png
+    callouts:
+      - { x: 80, y: 30, text: "The guess is far too high" }
+      - { x: 60, y: 70, text: "Among the widest ranges" }
+    notes: "The width can still tell us something. This is Are, by Oaxacan, and here the question is how energetic it sounds. The model guessed much too high. But this is one of the widest ranges in the whole dataset, and the rating still lands just inside its edge. The model was wrong, and it had warned us."
+
+  - id: no-warning
+    layout: screen
+    speaker: "Cem"
+    timing: 15
+    kicker: "A folk track by U Can Unlearn Guitar"
+    head: "Wrong, and the narrow range gave no warning"
+    image: cem_confident.png
+    callouts:
+      - { x: 68, y: 70, text: "Among the narrowest ranges" }
+      - { x: 22, y: 40, text: "Listeners far outside" }
+    notes: "With this folk track it didn't warn us. The range is one of the narrowest, on the positive side, and listeners put the song all the way over here, at minus 0.47. So the model knows how big its mistakes usually are. Which song it will get wrong, it mostly can't say."
+
   - id: cost
     layout: table
     speaker: "Cem"
-    timing: 45
+    timing: 15
     kicker: "Ablation"
-    assert: "Learning σ looked costly, but *the starting weights* explain the gap"
-    columns: ["ΔR²", "90 % interval", "Verdict"]
+    assert: "Same start, *same accuracy*"
+    columns: ["Starting weights", "R², valence", "R², arousal"]
     rows:
-      - { k: "Planned, valence", cells: ["−[[c4_v]]", "[[c4_v_ci]]", { v: "inconclusive", mark: warn }] }
-      - { k: "Planned, arousal", cells: ["−[[c4_a]]", "[[c4_a_ci]]", { v: "different", mark: no }] }
-      - { k: "Same start, valence (post hoc)", cells: ["[[tw_v]]", "[[tw_v_ci]]", { v: "equivalent", mark: yes }] }
-      - { k: "Same start, arousal (post hoc)", cells: ["[[tw_a]]", "[[tw_a_ci]]", { v: "equivalent", mark: yes }] }
-    legend: "MLP with σ minus the same MLP trained with squared error, openSMILE. Equivalent: inside ±0.02."
-    notes: "[Cem: own words] The last two rows were added after the result, so the planned verdict stays inconclusive overall."
+      - { k: "Without σ", cells: ["smaller", "[[tw0_v]]", "[[tw0_a]]"] }
+      - { k: "Without σ, same start", cells: ["larger", "[[tw1_v]]", "[[tw1_a]]"] }
+      - { k: "With σ", cells: ["larger", "[[b5_v]]", "[[b5_a]]"] }
+      - { k: "Difference, same start", cells: ["", { v: "[[tw_v]]", mark: yes }, { v: "[[tw_a]]", mark: yes }] }
+    legend: "openSMILE, β = 0.5. The same-start run is post hoc; the planned verdict stays inconclusive."
+    notes: "Does predicting a range make the guess worse? We tested this on openSMILE, a set of hand-designed audio features. At first it seemed so: accuracy dropped from 0.394 to 0.370. But a teammate noticed that the comparison wasn't fair, because the two networks started training from different weights. When we gave them the same start, the difference disappeared. So the range wasn't the problem. The starting point was."
 
   - id: useful
     layout: table
     speaker: "Cem"
-    timing: 45
+    timing: 15
     kicker: "Result 2"
-    assert: "σ is calibrated and *ranks errors*, but misses one of our own rules"
+    assert: "The range costs little, but *one fixed width* is almost as good"
     columns: ["Valence", "Arousal"]
     rows:
-      - { k: "95 % interval covers", cells: [{ v: "[[cov_v]] %", mark: yes }, { v: "[[cov_a]] %", mark: yes }] }
-      - { k: "Ranks errors (σ, then baseline)", cells: [{ v: "[[au_v]] / [[au_v0]]", mark: yes }, { v: "[[au_a]] / [[au_a0]]", mark: yes }] }
-      - { k: "Beats a constant σ", cells: [{ v: "[[won_v]] of 10 folds", mark: yes }, { v: "[[won_a]] of 10 folds", mark: no }] }
-    legend: "openSMILE, β = 0. Ranking: squared error when unsure clips are dropped first; baseline: distance from the centre."
-    notes: "[Cem: own words] The third row is a primary criterion and it is not met, because arousal misses the 75 % rule."
+      - { k: "R², MERT with σ", cells: ["[[mb0_v]]", "[[mb0_a]]"] }
+      - { k: "R², MERT without σ", cells: ["[[mm_v]]", "[[mm_a]]"] }
+      - { k: "R², openSMILE with σ", cells: ["[[ob0_v]]", "[[ob0_a]]"] }
+      - { k: "95 % interval covers, MERT", cells: [{ v: "[[mcov_v]] %", mark: yes }, { v: "[[mcov_a]] %", mark: yes }] }
+      - { k: "Beats one fixed σ, MERT", cells: [{ v: "[[mwon_v]] of 10 folds", mark: no }, { v: "[[mwon_a]] of 10 folds", mark: no }] }
+    legend: "β = 0. Our rule (75 % of folds, both dimensions) was set on openSMILE and is missed there too: arousal [[won_a]] of 10."
+    notes: "So, what did we find? The range costs almost no accuracy. MERT's features clearly beat openSMILE. About 95 percent of ratings land inside the range, as they should. Two other ways of training the network didn't improve it. And the main limit: giving every song the same width works almost as well."
 
   - id: meaning
     layout: table
