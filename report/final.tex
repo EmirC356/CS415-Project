@@ -30,12 +30,12 @@
 \maketitle
 
 \begin{abstract}
-We predict how positive (valence) and how energetic (arousal) a 45-second music clip feels, on 1{,}744 clips of the DEAM dataset. We first corrected two errors in its 2013
-part: valence and arousal were swapped, and the features described the full song. With the same ridge regression, frozen features from MERT, a network pretrained on
-music, raise $R^2$ over hand-crafted openSMILE features from $0.38$ to $0.57$ for valence and from $0.68$ to $0.76$ for arousal. PANNs, pretrained on general audio, comes
-close to MERT. A small network that also predicts an uncertainty $\sigma$ is well calibrated on average, but $\sigma$ is not consistently better than one constant value.
-Trained on mean ratings, $\sigma$ describes the error of the model and not the spread of listeners, and we found no reliable evidence that our models can tell which clips
-divide them.
+We predict the valence (how positive) and arousal (how energetic) of 45-second music clips, using 1{,}744 clips from the DEAM dataset. We first fix two errors in the
+2013 part of the dataset: valence and arousal were swapped, and the features were computed on the whole song. Using the same ridge regression, the frozen features
+from MERT (a network pretrained on music) achieve an $R^2$ of $0.57$ for valence and $0.76$ for arousal, as opposed to $0.38$ and $0.68$ for the hand-crafted
+openSMILE features. PANNs (pretrained on general audio) performs similarly to MERT. A small network which also outputs an uncertainty $\sigma$ shows good average
+calibration, though $\sigma$ does not consistently perform better than a constant. When trained on mean ratings, $\sigma$ is a measure of the model's error rather
+than the variation in listener response. We found no reliable evidence that the models can identify clips which are likely to produce divergent listener responses.
 \end{abstract}
 
 %======================================================================
