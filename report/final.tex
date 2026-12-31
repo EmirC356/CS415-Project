@@ -1,7 +1,3 @@
-% Skeleton of the final report. NOT a finished text: headings, tables and figures are in place, the
-% comments list facts to use, with their source. Each owner writes the section in their own words
-% (docs/framework.md, note at the top) and deletes the comments.
-%
 % Limit: 5 pages, appendix not counted (instructor, course forum, 28 Dec 2026). References were not
 % mentioned, so plan as if they count. Due 31 Dec 2026, 23:59, no late submissions.
 % All pooled numbers: 1,744 out-of-fold predictions, artist-grouped folds. The progress report used
@@ -85,17 +81,16 @@ fold by fold rather than on a single test set.
 %======================================================================
 \begin{figure*}[t]
 \centering
-\includegraphics[width=0.95\textwidth]{fig_final_approach}
-\caption{TODO}
+\includegraphics[width=0.8\textwidth]{fig_final_approach}
+\caption{Our approach. The features stay frozen and only the small model on top is trained. Upper path: which features help. Lower path: what $\sigma$ tells us.}
 \label{fig:approach}
 \end{figure*}
 
-\subsection{Data and Protocol}   % proposed owner: Emir
-TODO
-% - 2013 (744) and 2014 (1,000) excerpts of 45 s; ratings mapped to [-1,1]; 898 artists. [main.tex, Data]
-% - The two defects in the 2013 part are written out below (Efe).
-% - Artist-grouped, quadrant-stratified 10 folds; fold k tests, fold k+1 validates, 8 train.
-% - Decisions: P(A>B) >= 0.75 over folds, artist-grouped bootstrap, Holm. Rules written before the runs. [framework 4.2, 4.4]
+\subsection{Data and Protocol}
+We use 1{,}744 DEAM clips from 898 artists (744 from 2013, 1{,}000 from 2014), with mean ratings mapped to $[-1,1]$. Fig.~\ref{fig:approach} shows the pipeline.
+We use ten folds and keep all songs of an artist in the same fold; otherwise the model could recognize the artist instead of the emotion. In each round eight folds train,
+one validates and one tests. We compare models fold by fold: to say that one is better, it has to win in at least 75\,\% of the folds. Intervals come from a
+bootstrap that resamples artists.
 
 We found two errors in the 2013 part and corrected both. First, valence and arousal are swapped in the clip ratings of all 744 clips. Their averaged second-by-second
 annotations show it: rated valence correlates with annotated arousal at $0.96$, and rated arousal with annotated valence at $0.95$. In the 2014 part each dimension matches itself
@@ -103,9 +98,10 @@ annotations show it: rated valence correlates with annotated arousal at $0.96$, 
 position on 21 clips against the audio. With both corrections, $R^2$ of the ridge baseline changes from $0.46$/$0.50$ to $0.38$/$0.68$ for valence/arousal. The higher
 value for valence was an artefact: for the 2013 clips the model was predicting arousal.
 
-\subsection{Features and Heads}   % proposed owner: Cem
+\subsection{Features and Heads}
 Each clip becomes one feature vector that stays frozen. openSMILE~\cite{eyben2010} gives 520 hand-crafted statistics of pitch, loudness, spectrum and voice
 quality. MERT~\cite{li2024mert}, a transformer pretrained on music, gives 768 values per layer, which we average over 5\,s windows at 24\,kHz.
+PANNs~\cite{kong2020}, a convolutional network trained on audio tagging, gives 2{,}048 values (CNN14), averaged over windows of the same length.
 
 Ridge regression and, on openSMILE, an SVR are the baselines. Ridge chooses its penalty, and on MERT also the layer, on the validation fold, separately for each
 fold and dimension. The MLPs on MERT use layer 7 throughout; it was fixed, not selected on validation data.
@@ -129,7 +125,7 @@ the gradient of $\sigma$ reaches neither $\hat\mu$ nor the hidden layer. ``MLP, 
 All MLPs use AdamW (learning rate $10^{-3}$, weight decay $10^{-4}$, batch size 32) and stop early on the validation fold, on the NLL if they have a $\sigma$ and on the
 squared error if not. We average five seeds~\cite{lakshminarayanan2017}; the variance of the ensemble is the mean of the five $\sigma^2$ plus the variance of the five $\hat\mu$.
 
-\subsection{What $\sigma$ Can Measure}   % proposed owner: Can
+\subsection{What $\sigma$ Can Measure}
 If we use a Gaussian with a fixed $\sigma$ for every clip, minimizing the negative log-likelihood is the same as minimizing the squared error. Because our network also predicts
 $\sigma$ per clip, it learns how large its squared error is expected to be, so what $\sigma$ represents depends on the training target. Let $\mu_i$ be the average rating clip $i$
 would receive from all possible listeners, and let $s_i^2$ be the variance across listeners. We write $y_{ij}$ for an individual rating and $\bar y_i$ for the mean of $n$ independent
@@ -172,7 +168,7 @@ around ten ratings, a perfect model would be expected to reach about $0.79$ for 
 To check the computation, we re-extracted the MERT features on a second machine with different hardware. The ridge gives the same $R^2$ to four decimals, and in the
 retrained heads with $\beta=0$ no prediction changes by more than $0.009$.
 
-\subsection{Does Learning $\sigma$ Cost Accuracy?}   % proposed owner: Cem; this is the ablation
+\subsection{Does Learning $\sigma$ Cost Accuracy?}
 Our rule, fixed before the runs, compares $\beta=0.5$ with ``MLP, MSE'' on openSMILE and calls them equivalent if the 90\,\% bootstrap interval of $\Delta R^2$ lies
 within $\pm0.02$. By this rule $\sigma$ looks expensive: $-0.025$ $[-0.042,-0.009]$ for valence, which is inconclusive, and $-0.028$ $[-0.037,-0.021]$ for arousal,
 which is not equivalent.
@@ -192,13 +188,13 @@ We did not test whether the heads with $\sigma$ would also gain from smaller sta
 
 \begin{figure*}[t]
 \centering
-\includegraphics[width=\textwidth]{fig_final_sigma}
+\includegraphics[width=0.9\textwidth]{fig_final_sigma}
 \caption{Heads with $\beta=0$, 5-seed ensembles. (a) Share of clips inside the central intervals, against the nominal level. (b, c) RMSE of the clips that remain
 when the least certain ones are dropped, ordered by $\sigma$ or by the distance of the prediction from the centre of the scale.}
 \label{fig:sigma}
 \end{figure*}
 
-\subsection{Is $\sigma$ Useful?}   % proposed owner: Cem
+\subsection{Is $\sigma$ Useful?}
 On average, $\sigma$ has the right size. The 68\,\% intervals contain 65--70\,\% of the ratings and the 95\,\% intervals 92--96\,\%, for every head and both feature
 sets (Table~\ref{tab:sigma}, Fig.~\ref{fig:sigma}a).
 
@@ -216,7 +212,7 @@ ten folds and misses our ranking criterion (7 of ten).
 
 \input{tables/tab_final_cases}
 
-\subsection{Does $\sigma$ Measure Listener Disagreement?}   % proposed owner: Can
+\subsection{Does $\sigma$ Measure Listener Disagreement?}
 \textbf{Overall spread.} The results match (\ref{eq:mean}) and (\ref{eq:single}). When we trained on mean ratings, the average $\sigma$ was $0.18$ in both dimensions; its 95\,\%
 interval covered 94\,\% of the mean ratings for valence and 95\,\% for arousal, but only 60\,\% and 57\,\% of the individual ratings. When we trained on individual ratings, the
 average $\sigma$ increased to $0.42$, and the 95\,\% interval covered 95\,\% of them in both dimensions. Since we expected this result from the equations, we use it only to check that
@@ -243,11 +239,11 @@ a weak signal, as power simulations show. When the features explain 5\,\% of the
 22\,\% for arousal. In a post-hoc simulation for the second test (run after observing the results), a signal with a $0.5$ correlation to the true spread was detected in about 80\,\% of
 runs, but for a $0.35$ correlation detection dropped to 33\,\% and 38\,\%.
 
-\subsection{Successful and Failed Cases}   % proposed owner: Emir
-TODO
-% Required: qualitative successful and unsuccessful cases. Table tab:cases, picked by rule (three smallest and three largest errors).
-% - All three failures were rated positive in both dimensions and predicted negative in both.
-% - Listen to the clips before explaining them; the table alone does not show why they fail.
+\subsection{Successful and Failed Cases}
+Table~\ref{tab:cases} lists the three smallest and three largest errors. In the best case, ``Everybody Loves Me'' (1296), both predictions are within $0.01$ of the rating.
+The worst three, ``Bad Trip'' (1010), ``The Entertainer'' (262) and ``Wild Rover'' (189), have something in common: listeners rated all of them above zero for both valence
+and arousal, but the model predicted below zero for both. $\sigma$ warns only sometimes: for ``Bad Trip'' its valence $\sigma$ is among the largest 2\,\% of all clips, for
+``The Entertainer'' both are among the smallest 14\,\%. We did not test why the model fails on them.
 
 %======================================================================
 \section{Conclusion}
@@ -265,7 +261,7 @@ are to fine-tune MERT instead of keeping it frozen, to test on a second dataset,
 \bibliography{refs}
 
 \appendices
-\section{Contributions}   % everybody checks their own line
+\section{Contributions}
 \textbf{Efe Kumru:} computed the clip-level openSMILE features from the DEAM files and built the ridge and SVR baselines; found and corrected the two errors in the
 2013 data (valence and arousal ratings were swapped, and the features described the full song instead of the rated excerpt); ran the comparison with random folds;
 carried out the PANNs experiments (ridge, the limit on extreme values, and 25 training runs of the heads under rules written in advance); ran the openSMILE probe for
@@ -282,11 +278,9 @@ MERT, random-weight MERT, and PANNs features; MERT ridge baseline, linear probe 
 evaluation script and faithful-loss experiment (including finding that the output layers started from different weights); and the report sections on what $\sigma$ can measure and listener
 disagreement, except the openSMILE paragraph.
 
-TODO: Emir
-
-% From the git history and issue #14; correct what is wrong, add report and video work.
-% - Cem: MSE and heteroscedastic MLPs, beta-NLL and faithful loss, seed ensembles, runs on both feature sets, matched twin, exact C5.
-% - Efe: openSMILE features, ridge and SVR baselines, label swap and excerpt fixes, progress report, references.
-% - Emir: artist-grouped and random folds with integrity test, evaluation scripts, criteria report, validation-fold predictions.
+\textbf{Emir Ceylan:} the artist-grouped folds used in all main comparisons and the test that checks them; the evaluation script (artist-grouped bootstrap, fold-by-fold
+comparison, equivalence test, calibration and error-ranking measures) and the report on our decision rules; saving of the validation predictions in the training code, which
+the constant-$\sigma$ comparison needs; the first version of the tables and figures of this report; the slides and two parts of the video; and the sections on the data and
+protocol and on the successful and failed cases.
 
 \end{document}
