@@ -41,19 +41,22 @@ than the variation in listener response. We found no reliable evidence that the 
 %======================================================================
 \section{Introduction}
 %======================================================================
-Music services sort songs by artist and genre, but listeners often look for a mood. Music emotion recognition predicts that mood from the audio. We describe it with
-two numbers: \emph{valence}, from negative to positive, and \emph{arousal}, from calm to energetic.
+Music services generally categorize songs by artist and genre. The listener is often looking for music that matches a particular mood though. Music emotion
+recognition is the endeavor to predict mood directly from the audio signal. In this case, mood is described in terms of two dimensions: \emph{valence} (from negative to
+positive) and \emph{arousal} (from calm to energetic).
 
-Three things make the task difficult. Rated music is scarce: we use the 1{,}744 clips of 45\,s from the 2013 and 2014 parts of DEAM~\cite{aljanaki2017}. The target is
-subjective: most clips were rated by ten people, who often disagree, so even the average rating is noisy. And songs by one artist sound alike, so a model that meets the
-same artist in training and in testing can look better than it is.
+Several factors make this a difficult task. Firstly there's a very limited amount of annotated music to work with; this study makes use of 1{,}744 45-second clips
+from the 2013 and 2014 subsets of the DEAM dataset~\cite{aljanaki2017}. Secondly the target variable is inherently subjective as the majority of the clips were rated
+by 10 people and their ratings are quite variable so you end up with very noisy average ratings. Thirdly songs by the same artist are going to tend to be quite
+similar to each other and so a model which is evaluated on artists that are present in the training data is going to appear to perform better than it actually does.
 
-We ask two questions. First, do features from a network pretrained on music predict emotion better than hand-crafted ones when the model on top is the same? Second, if a
-model also predicts an uncertainty $\sigma$ for every clip, what does that $\sigma$ measure: the error of the model, or the disagreement between listeners? The two are
-easily confused, and an application that shows $\sigma$ to its users would need to know which one it is.
+This study looks at two research questions. The first is whether features extracted from a neural network pretrained on music are better at predicting emotion than
+hand-crafted features, all else being equal (i.e. the subsequent model is held constant). The second is whether the uncertainty value $\sigma$ that the model outputs
+for each clip reflects the model's own prediction error or the degree of disagreement among listeners. These two are very easily confused and any application that is
+going to show $\sigma$ to a user has to make it clear which of the two it is.
 
-Along the way we found and corrected two errors in the 2013 part of DEAM, which affect 744 of the 1{,}744 clips. We fixed our decision rules in writing before the
-main comparisons, and we also report the ones that were not met. The code includes a demo that runs the model on any song.
+Two errors were found and corrected in the 2013 subset (affecting 744 of the 1{,}744 clips). The decision rules were documented prior to the main comparisons and any
+rules which were not met are also reported. The code that accompanies it includes a demo of the model being applied to any song.
 
 %======================================================================
 \section{Related Work}
