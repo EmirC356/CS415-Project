@@ -155,6 +155,9 @@ def sigma_figure(runs: dict) -> None:
     save(fig, "fig_final_sigma")
 
 
+PANNS = "#1baf7a"
+
+
 def approach_figure() -> None:
     fig, ax = plt.subplots(figsize=(7.1, 1.5))
     ax.set(xlim=(-0.5, 100.5), ylim=(0, 21))
@@ -167,19 +170,22 @@ def approach_figure() -> None:
     def arrow(a, b):
         ax.annotate("", b, a, arrowprops=dict(arrowstyle="-|>", color=INK2, lw=0.9, shrinkA=0, shrinkB=0))
 
+    feats, heads = (17.5, 10.5, 3.5), (16, 5)
     box(0, 6, 14, 9, "DEAM clip\n45 s excerpt")
-    box(19, 11.5, 24, 9, "openSMILE descriptors\nmean and sd per clip", COLOR["opensmile"])
-    box(19, 0.5, 24, 9, "MERT-v1-95M, frozen\nmean over 5 s windows", COLOR["mert"])
+    box(19, 14.5, 24, 6, "openSMILE descriptors\nmean and sd per clip", COLOR["opensmile"])
+    box(19, 7.5, 24, 6, "PANNs CNN14, frozen\n2,048 values per clip", PANNS)
+    box(19, 0.5, 24, 6, "MERT-v1-95M, frozen\nmean over 5 s windows", COLOR["mert"])
     box(51, 11.5, 20, 9, "Ridge / SVR / MLP\nmean rating μ")
     box(51, 0.5, 20, 9, "Heteroscedastic MLP\nμ and σ, 5 seeds")
     box(77, 11.5, 23, 9, "Which features help,\nwith the same head?")
     box(77, 0.5, 23, 9, "Is σ calibrated, and\nwhat does it measure?")
-    for y in (16, 5):
+    for y in feats:
         arrow((14, 10.5), (19, y))
         ax.plot([43, 47], [y, y], color=INK2, lw=0.9)
+    for y in heads:
         arrow((47, y), (51, y))
         arrow((71, y), (77, y))
-    ax.plot([47, 47], [5, 16], color=INK2, lw=0.9)
+    ax.plot([47, 47], [min(feats), max(feats)], color=INK2, lw=0.9)
     save(fig, "fig_final_approach")
 
 
