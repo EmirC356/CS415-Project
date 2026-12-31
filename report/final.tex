@@ -138,7 +138,7 @@ how far the prediction is from the mean rating rather than how much individual l
 model is trained on individual ratings instead, the full $s_i^2$ remains in the target, leaving a difference of $s_i^2(1-1/n)$ between the two targets.
 
 To test this, we trained the same network on MERT features twice: once on the mean ratings and once on the individual ratings. We kept the loss and all other settings identical
-except $\sigma_{\max}$, which is computed from the target. In each fold, the MERT layer was selected separately using the validation data.
+except $\sigma_{\max}$, which is computed from the target. For this experiment only, the MERT layer was selected separately in each fold using the validation data.
 
 %======================================================================
 \section{Results and Discussion}
