@@ -1,0 +1,286 @@
+% Limit: 5 pages, appendix not counted (instructor, course forum, 28 Dec 2026). References were not
+% mentioned, so plan as if they count. Due 31 Dec 2026, 23:59, no late submissions.
+% All pooled numbers: 1,744 out-of-fold predictions, artist-grouped folds. The progress report used
+% means over folds (openSMILE ridge 0.372 instead of 0.383), so do not mix the two.
+\documentclass[conference]{IEEEtran}
+\IEEEoverridecommandlockouts
+
+\usepackage[T1]{fontenc}  % keeps Times and bold in every engine
+\usepackage{cite}
+\usepackage{amsmath,amssymb}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{url}
+\usepackage[hidelinks]{hyperref}
+
+\graphicspath{{figures/}}
+
+\begin{document}
+
+\title{Music Emotion Recognition with Pretrained Audio Embeddings on DEAM}
+
+\author{\IEEEauthorblockN{Can Y\"uzbey, Cem \"Ozkul, Efe Kumru, Emir Ceylan}
+\IEEEauthorblockA{CS 415 Introduction to Deep Learning, Group 21, Sabanc\i\ University, Istanbul, Turkey\\
+\{can.yuzbey, cem.ozkul, efe.kumru, emir.ceylan\}@sabanciuniv.edu}}
+
+\maketitle
+
+\begin{abstract}
+We predict the valence (how positive) and arousal (how energetic) of 45-second music clips, using 1{,}744 clips from the DEAM dataset. We first fix two errors in the
+2013 part of the dataset: valence and arousal were swapped, and the features were computed on the whole song. Using the same ridge regression, the frozen features
+from MERT (a network pretrained on music) achieve an $R^2$ of $0.57$ for valence and $0.76$ for arousal, as opposed to $0.38$ and $0.68$ for the hand-crafted
+openSMILE features. PANNs (pretrained on general audio) performs similarly to MERT. A small network which also outputs an uncertainty $\sigma$ shows good average
+calibration, though $\sigma$ does not consistently perform better than a constant. When trained on mean ratings, $\sigma$ is a measure of the model's error rather
+than the variation in listener response. We found no reliable evidence that the models can identify clips which are likely to produce divergent listener responses.
+\end{abstract}
+
+%======================================================================
+\section{Introduction}
+%======================================================================
+Music services generally categorize songs by artist and genre. However, the listener is often looking for music that matches a particular mood. Music emotion
+recognition is the endeavor to predict mood directly from the audio signal. In this case, mood is described in terms of two dimensions: \emph{valence} (from negative
+to positive) and \emph{arousal} (from calm to energetic).
+
+Several factors make this a difficult task. First, there is a limited amount of annotated music to work with; this study makes use of 1{,}744 45-second clips from
+the 2013 and 2014 subsets of the DEAM dataset~\cite{aljanaki2017}. Second, the target variable is inherently subjective: almost all of the clips were rated by
+exactly ten people and their ratings vary, so the average ratings are noisy. Third, songs by the same artist tend to be similar, so a model which is evaluated on
+artists that are present in the training data can appear to perform better than it actually does.
+
+This study looks at two research questions. The first is whether features extracted from a neural network pretrained on music are better at predicting emotion than
+hand-crafted features, all else being equal (i.e. the subsequent model is held constant). The second is whether the uncertainty value $\sigma$ that the model outputs
+for each clip reflects the model's own prediction error or the degree of disagreement among listeners. These two are easily confused, and any application that shows
+$\sigma$ to a user has to make clear which of the two it is.
+
+Two errors were found and corrected in the 2013 subset (affecting 744 of the 1{,}744 clips). The decision rules were documented prior to the main comparisons and any
+rules which were not met are also reported. The accompanying code includes a demo that applies the model to any song.
+
+%======================================================================
+\section{Related Work}
+%======================================================================
+\textbf{Emotion from audio.} The DEAM dataset is from the MediaEval ``Emotion in Music'' tasks and comes with openSMILE features~\cite{aljanaki2017}. A fairly
+standard baseline would be to apply a regression model to the features. Cheuk \emph{et al.}~\cite{cheuk2020} report $R^2$ scores of $0.32$ for valence and $0.64$ for
+arousal using an SVR on DEAM. It is not clear whether the artists were split in the evaluation, so these numbers are given only for reference.
+
+\textbf{Pretrained features.} When labeled data is scarce, it is sensible to use a large pretrained network and then train a small model on top of it.
+MERT~\cite{li2024mert} is trained on unlabeled music and the authors evaluate it on emotion regression using frozen features. PANNs~\cite{kong2020} are convolutional
+networks trained for general audio tagging. Comparing the two helps to see whether pretraining on music is useful in comparison to pretraining on general audio.
+
+\textbf{Learning an uncertainty.} A network can produce both a prediction and a variance and be trained using the Gaussian likelihood. This can reduce the prediction
+accuracy as the poorly predicted samples will get smaller updates. The $\beta$-NLL~\cite{seitzer2022} weakens this effect, and the faithful loss~\cite{stirn2023} is
+set up such that the mean is learned in the same way as in standard regression. We look at both.
+
+\textbf{Uncertainty and listeners.} This is closely related to our second research question. Watcharasupat \emph{et al.}~\cite{watcharasupat2025} report that a
+number of methods predict the mean rating on DEAM well, but not the degree of rater disagreement. We take that work a step further by looking at how reliably the
+degree of disagreement can be measured from ten raters and by training the same model head separately on the mean ratings and on the individual ratings.
+
+\textbf{Comparing the models.} The choice of data split can have an effect on which model performs best~\cite{bouthillier2021}. The models are therefore compared
+fold by fold rather than on a single test set.
+
+%======================================================================
+\section{Proposed Approach}
+%======================================================================
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.8\textwidth]{fig_final_approach}
+\caption{Our approach. The features stay frozen and only the small model on top is trained. Upper path: which features help. Lower path: what $\sigma$ tells us.}
+\label{fig:approach}
+\end{figure*}
+
+\subsection{Data and Protocol}
+We use 1{,}744 DEAM clips from 898 artists (744 from 2013, 1{,}000 from 2014), with mean ratings mapped to $[-1,1]$. Fig.~\ref{fig:approach} shows the pipeline.
+We use ten folds and keep all songs of an artist in the same fold; otherwise the model could recognize the artist instead of the emotion. In each round eight folds train,
+one validates and one tests. We compare models fold by fold: to say that one is better, it has to win in at least 75\,\% of the folds. Intervals come from a
+bootstrap that resamples artists.
+
+We found two errors in the 2013 part and corrected both. First, valence and arousal are swapped in the clip ratings of all 744 clips. Their averaged second-by-second
+annotations show it: rated valence correlates with annotated arousal at $0.96$, and rated arousal with annotated valence at $0.95$. In the 2014 part each dimension matches itself
+($0.91$ and $0.94$). Second, the supplied openSMILE files describe the full song, while listeners rated 45\,s of it. We cut them to the excerpt and checked its
+position on 21 clips against the audio. With both corrections, $R^2$ of the ridge baseline changes from $0.46$/$0.50$ to $0.38$/$0.68$ for valence/arousal. The higher
+value for valence was an artefact: for the 2013 clips the model was predicting arousal.
+
+\subsection{Features and Heads}
+Each clip becomes one feature vector that stays frozen. openSMILE~\cite{eyben2010} gives 520 hand-crafted statistics of pitch, loudness, spectrum and voice
+quality. MERT~\cite{li2024mert}, a transformer pretrained on music, gives 768 values per layer, which we average over 5\,s windows at 24\,kHz.
+PANNs~\cite{kong2020}, a convolutional network trained on audio tagging, gives 2{,}048 values (CNN14), averaged over windows of the same length.
+
+Ridge regression and, on openSMILE, an SVR are the baselines. Ridge chooses its penalty, and on MERT also the layer, on the validation fold, separately for each
+fold and dimension. The MLPs on MERT use layer 7 throughout; it was fixed, not selected on validation data.
+
+The MLP has one hidden layer. For clip $i$ with standardised features $x_i$ it predicts, for valence and arousal, a mean and a standard deviation:
+\begin{align}
+h_i &= \mathrm{Drop}(\mathrm{GELU}(\mathrm{LN}(W_1x_i+b_1))),\quad h_i\in\mathbb{R}^{128},\\
+\hat\mu_i &= W_\mu h_i+b_\mu,\\
+\sigma_i &= \sigma_{\min}+(\sigma_{\max}-\sigma_{\min})\,\mathrm{sigmoid}(W_\sigma h_i+b_\sigma),
+\end{align}
+with dropout $0.2$, $\sigma_{\min}=0.01$ and $\sigma_{\max}$ twice the standard deviation of the training ratings. After 15 warm-up epochs with the squared error,
+it is trained with the $\beta$-NLL~\cite{seitzer2022},
+\begin{equation}
+\mathcal{L}_\beta=\tfrac12\lfloor\sigma_i^{2}\rfloor^{\beta}\big[\log\sigma_i^2+(\bar y_i-\hat\mu_i)^2/\sigma_i^2\big],
+\label{eq:beta}
+\end{equation}
+where $\bar y_i$ is the mean rating and $\lfloor\cdot\rfloor$ stops the gradient. With $\beta=0$ this is the Gaussian NLL, which lets the network pay less attention
+to a clip by calling it uncertain; $\beta=0.5$ weakens that. The faithful loss~\cite{stirn2023} removes it: $\hat\mu$ is trained with the squared error alone, and
+the gradient of $\sigma$ reaches neither $\hat\mu$ nor the hidden layer. ``MLP, MSE'' is the same network without $\sigma$.
+
+All MLPs use AdamW (learning rate $10^{-3}$, weight decay $10^{-4}$, batch size 32) and stop early on the validation fold, on the NLL if they have a $\sigma$ and on the
+squared error if not. We average five seeds~\cite{lakshminarayanan2017}; the variance of the ensemble is the mean of the five $\sigma^2$ plus the variance of the five $\hat\mu$.
+
+\subsection{What $\sigma$ Can Measure}
+If we use a Gaussian with a fixed $\sigma$ for every clip, minimizing the negative log-likelihood is the same as minimizing the squared error. Because our network also predicts
+$\sigma$ per clip, it learns how large its squared error is expected to be, so what $\sigma$ represents depends on the training target. Let $\mu_i$ be the average rating clip $i$
+would receive from all possible listeners, and let $s_i^2$ be the variance across listeners. We write $y_{ij}$ for an individual rating and $\bar y_i$ for the mean of $n$ independent
+ratings. For any clip not used during training,
+\begin{align}
+\mathbb{E}\big[(\bar y_i-\hat\mu_i)^2\big] &= (\mu_i-\hat\mu_i)^2+s_i^2/n, \label{eq:mean}\\
+\mathbb{E}\big[(y_{ij}-\hat\mu_i)^2\big] &= (\mu_i-\hat\mu_i)^2+s_i^2. \label{eq:single}
+\end{align}
+Training on mean ratings leaves only $s_i^2/n$ of the listener variance in the target, which is just one tenth of $s_i^2$ when there are ten raters. In this setup, $\sigma$ reflects
+how far the prediction is from the mean rating rather than how much individual listeners disagree, and sampling noise in the mean accounts for about half of $\sigma^2$. When the
+model is trained on individual ratings instead, the full $s_i^2$ remains in the target, leaving a difference of $s_i^2(1-1/n)$ between the two targets.
+
+To test this, we trained the same network on MERT features twice: once on the mean ratings and once on the individual ratings. We kept the loss and all other settings identical
+except $\sigma_{\max}$, which is computed from the target. For this experiment only, the MERT layer was selected separately in each fold using the validation data.
+
+%======================================================================
+\section{Results and Discussion}
+%======================================================================
+\input{tables/tab_final_accuracy}
+
+\subsection{Do Pretrained Features Help?}
+Yes, and especially for valence. With the same ridge head, MERT gives an $R^2$ improvement of $0.190$ $[0.156,0.224]$ over openSMILE for valence and $0.082$
+$[0.057,0.107]$ for arousal, and is better in all ten folds for both (Table~\ref{tab:accuracy}). This meets our main criterion of at least 75\,\% of the folds. A
+likely explanation is that openSMILE already has loudness and energy in it (which are correlated with arousal), whereas valence is more a function of harmony and
+style. We did not test this. On openSMILE, the SVR is marginally more accurate than ridge ($0.394$/$0.699$) but is a long way behind MERT for valence.
+
+Is it the music in MERT's training data that is responsible? We repeated the experiment with PANNs (trained on general audio). PANNs also beats openSMILE in all ten
+folds ($+0.158$ and $+0.071$). MERT is only $0.032$ $[0.006,0.058]$ ahead of PANNs in valence and $0.011$ $[-0.005,0.027]$ in arousal, and wins 7 and 6 of the ten
+folds respectively, which does not meet the 75\,\% threshold. Most of the gain is therefore not specific to a network pretrained only on music. There may be a small
+additional benefit from music in valence, but that is not established. The comparison does not isolate the effect of music: PANNs also heard many music clips, since
+music is one of the largest classes in its training data~\cite{kong2020}, and the two networks differ in architecture and training method. There are two further
+caveats. Ridge had 13 layers of MERT to choose from and only one PANNs embedding. We also clip the standardised PANNs features at $\pm5$ (units that are zero almost
+all of the time produce very extreme values otherwise). Without clipping, $R^2$ drops to $-0.392$/$0.355$. The limit was set after we had seen the test scores, but
+limits from 2 to 20 have at most a $0.02$ effect on $R^2$.
+
+The gain is not due to artists being shared between the training and test data. If the folds ignore the artist, $R^2$ goes up only slightly (from $0.383$/$0.676$ to
+$0.396$/$0.677$ for openSMILE and from $0.573$/$0.758$ to $0.591$/$0.765$ for MERT). There is some headroom above those values: given the noise in the average of
+around ten ratings, a perfect model would be expected to reach about $0.79$ for valence and $0.85$ for arousal.
+
+To check the computation, we re-extracted the MERT features on a second machine with different hardware. The ridge gives the same $R^2$ to four decimals, and in the
+retrained heads with $\beta=0$ no prediction changes by more than $0.009$.
+
+\subsection{Does Learning $\sigma$ Cost Accuracy?}
+Our rule, fixed before the runs, compares $\beta=0.5$ with ``MLP, MSE'' on openSMILE and calls them equivalent if the 90\,\% bootstrap interval of $\Delta R^2$ lies
+within $\pm0.02$. By this rule $\sigma$ looks expensive: $-0.025$ $[-0.042,-0.009]$ for valence, which is inconclusive, and $-0.028$ $[-0.037,-0.021]$ for arousal,
+which is not equivalent.
+
+An internal review then found that the two networks differ in more than the loss. The output layer of the heads with $\sigma$ starts from weights about 2.4 times
+larger. We retrained ``MLP, MSE'' with equally large starting weights, and its own $R^2$ fell from $0.394$/$0.705$ to $0.365$/$0.676$. Against this matched
+network, $\beta=0.5$ is equivalent in both dimensions: $+0.005$ $[-0.009,0.019]$ and $+0.001$ $[-0.007,0.008]$. The starting weights explain the gap, not the loss.
+Because we looked for this after seeing the first result, it is a post hoc check, and the verdict of the original rule stays inconclusive.
+We therefore wrote the prediction down and tested it on PANNs, where none of these heads had been trained. It held: against the matched network, $\beta=0.5$ is equivalent,
+$+0.001$ $[-0.011,0.013]$ and $-0.002$ $[-0.010,0.006]$.
+
+The faithful loss serves as an ablation. If $\sigma$ disturbed the mean during training, shielding the mean should help. It does not: the faithful head is
+equivalent to the matched network on openSMILE ($+0.007$/$-0.005$) and on MERT ($-0.002$/$-0.002$), and it is no more accurate than $\beta=0$ on either (Table~\ref{tab:accuracy}). On PANNs it is slightly worse ($-0.021$/$-0.012$).
+We did not test whether the heads with $\sigma$ would also gain from smaller starting weights.
+
+\input{tables/tab_final_sigma}
+
+\begin{figure*}[t]
+\centering
+\includegraphics[width=0.84\textwidth]{fig_final_sigma}
+\caption{Heads with $\beta=0$, 5-seed ensembles. (a) Share of clips inside the central intervals, against the nominal level. (b, c) RMSE of the clips that remain
+when the least certain ones are dropped, ordered by $\sigma$ or by the distance of the prediction from the centre of the scale.}
+\label{fig:sigma}
+\end{figure*}
+
+\subsection{Is $\sigma$ Useful?}
+On average, $\sigma$ has the right size. The 68\,\% intervals contain 65--70\,\% of the ratings and the 95\,\% intervals 92--96\,\%, for every head and both feature
+sets (Table~\ref{tab:sigma}, Fig.~\ref{fig:sigma}a).
+
+The harder question is whether a $\sigma$ per clip is better than one number for all clips. We required a lower NLL than a constant $\sigma$, estimated on the
+validation fold, in at least 75\,\% of the test folds for both dimensions. This is not met. On openSMILE the learned $\sigma$ wins 9--10 of 10 folds for valence with the two
+$\beta$ heads, but only 6--7 for arousal. On MERT, which we report descriptively because the rule was set for openSMILE, no head passes either.
+
+$\sigma$ does carry some information about which predictions to trust. On openSMILE it orders the errors better than the distance of the prediction from the centre
+of the scale, as our criterion asked (Fig.~\ref{fig:sigma}b,\,c). For $\beta=0$ the average squared error over all coverages is $0.036$ instead of $0.047$ for
+valence and $0.029$ instead of $0.037$ for arousal. Clip by clip the link is weak: the rank correlation between $\sigma$ and the absolute error is $0.11$--$0.17$ for
+the $\beta$ heads. That is close to what this $\sigma$ could reach, since it varies so little between clips that perfect calibration would give only about
+$0.15$--$0.17$. On the more accurate MERT heads the correlation drops to $0.06$--$0.10$. So $\sigma$ tells us how large the errors usually are, and only rarely which
+clip will be missed. PANNs gives the same picture: coverage is right, but for arousal the learned $\sigma$ of the $\beta$ heads beats the constant in only 4--5 of
+ten folds and misses our ranking criterion (7 of ten).
+
+\input{tables/tab_final_cases}
+
+\subsection{Does $\sigma$ Measure Listener Disagreement?}
+\textbf{Overall spread.} The results match (\ref{eq:mean}) and (\ref{eq:single}). When we trained on mean ratings, the average $\sigma$ was $0.18$ in both dimensions; its 95\,\%
+interval covered 94\,\% of the mean ratings for valence and 95\,\% for arousal, but only 60\,\% and 57\,\% of the individual ratings. When we trained on individual ratings, the
+average $\sigma$ increased to $0.42$, and the 95\,\% interval covered 95\,\% of them in both dimensions. Since we expected this result from the equations, we use it only to check that
+the training works correctly.
+
+\textbf{Single clips.} A harder question is whether $\sigma$ can tell which clips listeners disagree on more, since the per-clip spread $s$ is estimated from only about ten
+raters. Splitting each clip's raters in half and comparing the two spreads gives a reliability, estimated for ten raters, of $0.00$ for valence and $0.04$ for arousal. Because
+individual raters differ in their baseline scores and how widely they use the scale, correcting for rater bias raises reliability to $0.21$ and $0.13$, so we use the corrected ratings
+in the tests below. Finally, ratings near the ends of the scale have less room to vary, which ties the spread to the mean; we only look for information beyond what the mean already
+gives.
+
+We ran two tests with decision criteria fixed in advance: spread prediction had to improve in at least 75\,\% of the folds and pass a Holm-corrected $p<0.05$. First, we trained a linear
+probe on frozen MERT features and compared it against the same probe on a MERT with random weights. Pretrained MERT beat the random baseline on mean ratings in all ten folds, confirming
+that the probe setup works. On the spread, adding MERT features to the mean ratings improved the prediction in only 7 folds for valence and 6 for arousal ($p=0.28$ for both). Second, we
+took the difference in predicted $\sigma^2$ between the two networks and tested whether adding it improves over predicting spread from the predicted means alone. In both dimensions, it
+improved in 7 folds, tied in 1, and did worse in 2. If we count a tie as half, this is enough for the 75\,\% rule, but the $p$-value is still too high ($p=0.20$ for both).
+
+We also ran the probe on openSMILE. Beyond the mean ratings, the features do not improve the prediction of the listener spread: the average $\Delta R^2$ over folds
+is $-0.004$ for valence and $-0.026$ for arousal (Holm-corrected $p=0.19$ and $0.62$). For valence, eight of ten folds improve slightly, but the losses in the other
+two outweigh this. This is no reliable evidence, but with few raters per clip the test has low power.
+
+Since neither test passed both rules, we found no reliable evidence that our models can identify which clips have greater listener disagreement. That null result does not rule out
+a weak signal, as power simulations show. When the features explain 5\,\% of the variance in $s$, the linear probe passes the 75\,\% fold rule in only 50\,\% of runs for valence and
+22\,\% for arousal. In a post-hoc simulation for the second test (run after observing the results), a signal with a $0.5$ correlation to the true spread was detected in about 80\,\% of
+runs, but for a $0.35$ correlation detection dropped to 33\,\% and 38\,\%.
+
+\subsection{Successful and Failed Cases}
+Table~\ref{tab:cases} lists the three smallest and three largest errors. In the best case, ``Everybody Loves Me'' (1296), both predictions are within $0.01$ of the rating.
+The worst three, ``Bad Trip'' (1010), ``The Entertainer'' (262) and ``Wild Rover'' (189), have something in common: listeners rated all of them above zero for both valence
+and arousal, but the model predicted below zero for both. $\sigma$ warns only sometimes: for ``Bad Trip'' its valence $\sigma$ is among the largest 2\,\% of all clips, for
+``The Entertainer'' both are among the smallest 14\,\%. We did not test why the model fails on them.
+
+%======================================================================
+\section{Conclusion}
+%======================================================================
+Pretrained features clearly help: with the same simple model, MERT beats openSMILE in every fold, most of all for valence. PANNs reaches almost the same accuracy, so we cannot
+say that pretraining on music in particular is the reason. The learned $\sigma$ has the right size on average and adds no measurable cost in accuracy once the networks start from
+equal weights, but it did not pass our test against a constant $\sigma$. What it measures depends on the training target: with mean ratings, the error of the model; with individual
+ratings, the overall spread of listeners. For which clips listeners disagree more, we found no reliable evidence beyond what the mean rating implies. With about ten raters per
+clip, a weak effect could have gone unnoticed.
+
+Our study has limits. It uses one dataset, the settings of the small network were not tuned, and layer 7 of MERT was fixed without a comparison on validation data. The next steps
+are to fine-tune MERT instead of keeping it frozen, to test on a second dataset, and to collect more ratings per clip, without which listener disagreement can hardly be studied.
+
+\bibliographystyle{IEEEtran}
+\bibliography{refs}
+
+\appendices
+\section{Contributions}
+\textbf{Efe Kumru:} computed the clip-level openSMILE features from the DEAM files and built the ridge and SVR baselines; found and corrected the two errors in the
+2013 data (valence and arousal ratings were swapped, and the features described the full song instead of the rated excerpt); ran the comparison with random folds;
+carried out the PANNs experiments (ridge, the limit on extreme values, and 25 training runs of the heads under rules written in advance); ran the openSMILE probe for
+listener disagreement; reproduced the MERT results on a second computer; built the live demo; and wrote most of the progress report. In this report: the abstract,
+the introduction, the related work, the section on pretrained features, the paragraphs on the data errors and on the openSMILE probe, the PANNs results in the
+sections on the cost and the use of $\sigma$, and a draft of the conclusion.
+
+\textbf{Cem \"Ozkul:} the MLP heads with and without $\sigma$ ($\beta$-NLL, faithful loss, seed ensembles) and their runs on both feature sets; the matched-network
+experiment, following a finding by Can in review; the exact constant-$\sigma$ reference in the evaluation script; reviews of the training code and of the
+individual-ratings experiment; the sections on the heads, on the cost of $\sigma$ and on its use.
+
+\textbf{Can Y\"uzbey:} initial research plan and repository setup; data audit, corrected label file used across all experiments, and listener rating reliability analysis; extraction of
+MERT, random-weight MERT, and PANNs features; MERT ridge baseline, linear probe for listener disagreement, and comparison of networks trained on mean vs.\ individual ratings; review of the
+evaluation script and faithful-loss experiment (including finding that the output layers started from different weights); and the report sections on what $\sigma$ can measure and listener
+disagreement, except the openSMILE paragraph.
+
+\textbf{Emir Ceylan:} the artist-grouped folds used in all main comparisons and the test that checks them; the evaluation script (artist-grouped bootstrap, fold-by-fold
+comparison, equivalence test, calibration and error-ranking measures) and the report on our decision rules; saving of the validation predictions in the training code, which
+the constant-$\sigma$ comparison needs; the first version of the tables and figures of this report; the slides and two parts of the video; and the sections on the data and
+protocol and on the successful and failed cases.
+
+\end{document}
