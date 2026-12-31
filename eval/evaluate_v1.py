@@ -14,6 +14,7 @@ With --compare A B it reports paired per-fold differences (B − A).
 from __future__ import annotations
 
 import argparse
+import sys
 from pathlib import Path
 
 import numpy as np
@@ -128,6 +129,8 @@ def fmt_summary(s: pd.DataFrame) -> str:
 
 
 def main() -> None:
+    if hasattr(sys.stdout, "reconfigure"):  # Windows consoles default to cp1252
+        sys.stdout.reconfigure(encoding="utf-8")
     ap = argparse.ArgumentParser()
     ap.add_argument("preds", nargs="+", type=Path)
     ap.add_argument("--labels", type=Path, default=Path("data/interim/labels_fixed.csv"))
@@ -153,7 +156,7 @@ def main() -> None:
     print(text)
     if args.out:
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text(text)
+        args.out.write_text(text, encoding="utf-8")
     if args.csv:
         pf.to_csv(args.csv, index=False)
 
