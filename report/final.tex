@@ -41,44 +41,43 @@ than the variation in listener response. We found no reliable evidence that the 
 %======================================================================
 \section{Introduction}
 %======================================================================
-Music services generally categorize songs by artist and genre. The listener is often looking for music that matches a particular mood though. Music emotion
-recognition is the endeavor to predict mood directly from the audio signal. In this case, mood is described in terms of two dimensions: \emph{valence} (from negative to
-positive) and \emph{arousal} (from calm to energetic).
+Music services generally categorize songs by artist and genre. However, the listener is often looking for music that matches a particular mood. Music emotion
+recognition is the endeavor to predict mood directly from the audio signal. In this case, mood is described in terms of two dimensions: \emph{valence} (from negative
+to positive) and \emph{arousal} (from calm to energetic).
 
-Several factors make this a difficult task. Firstly there's a very limited amount of annotated music to work with; this study makes use of 1{,}744 45-second clips
-from the 2013 and 2014 subsets of the DEAM dataset~\cite{aljanaki2017}. Secondly the target variable is inherently subjective as the majority of the clips were rated
-by 10 people and their ratings are quite variable so you end up with very noisy average ratings. Thirdly songs by the same artist are going to tend to be quite
-similar to each other and so a model which is evaluated on artists that are present in the training data is going to appear to perform better than it actually does.
+Several factors make this a difficult task. First, there is a limited amount of annotated music to work with; this study makes use of 1{,}744 45-second clips from
+the 2013 and 2014 subsets of the DEAM dataset~\cite{aljanaki2017}. Second, the target variable is inherently subjective: the majority of the clips were rated by ten
+people and their ratings vary, so the average ratings are noisy. Third, songs by the same artist tend to be similar, so a model which is evaluated on artists that
+are present in the training data can appear to perform better than it actually does.
 
 This study looks at two research questions. The first is whether features extracted from a neural network pretrained on music are better at predicting emotion than
 hand-crafted features, all else being equal (i.e. the subsequent model is held constant). The second is whether the uncertainty value $\sigma$ that the model outputs
-for each clip reflects the model's own prediction error or the degree of disagreement among listeners. These two are very easily confused and any application that is
-going to show $\sigma$ to a user has to make it clear which of the two it is.
+for each clip reflects the model's own prediction error or the degree of disagreement among listeners. These two are easily confused, and any application that shows
+$\sigma$ to a user has to make clear which of the two it is.
 
 Two errors were found and corrected in the 2013 subset (affecting 744 of the 1{,}744 clips). The decision rules were documented prior to the main comparisons and any
-rules which were not met are also reported. The code that accompanies it includes a demo of the model being applied to any song.
+rules which were not met are also reported. The accompanying code includes a demo that applies the model to any song.
 
 %======================================================================
 \section{Related Work}
 %======================================================================
 \textbf{Emotion from audio.} The DEAM dataset is from the MediaEval ``Emotion in Music'' tasks and comes with openSMILE features~\cite{aljanaki2017}. A fairly
 standard baseline would be to apply a regression model to the features. Cheuk \emph{et al.}~\cite{cheuk2020} report $R^2$ scores of $0.32$ for valence and $0.64$ for
-arousal using an SVR on DEAM. It's not clear whether the artists were split in the evaluation so these numbers are just for reference.
+arousal using an SVR on DEAM. It is not clear whether the artists were split in the evaluation, so these numbers are given only for reference.
 
-\textbf{Pretrained features.} When you've got scarce labeled data it's sensible to use a large pretrained network and then train a small model on top of it.
+\textbf{Pretrained features.} When labeled data is scarce, it is sensible to use a large pretrained network and then train a small model on top of it.
 MERT~\cite{li2024mert} is trained on unlabeled music and the authors evaluate it on emotion regression using frozen features. PANNs~\cite{kong2020} are convolutional
-networks trained for general audio tagging. The comparison of the two is to see whether pretraining on music is actually useful in comparison to pretraining on
-general audio.
+networks trained for general audio tagging. Comparing the two shows whether pretraining on music is useful in comparison to pretraining on general audio.
 
 \textbf{Learning an uncertainty.} A network can produce both a prediction and a variance and be trained using the Gaussian likelihood. This can reduce the prediction
-accuracy as the poorly predicted samples will get smaller updates. $\beta$-NLL~\cite{seitzer2022} addresses this and the faithful loss~\cite{stirn2023} is set up
-such that the mean is learned in the same way as in standard regression. We look at both.
+accuracy as the poorly predicted samples will get smaller updates. The $\beta$-NLL~\cite{seitzer2022} weakens this effect, and the faithful loss~\cite{stirn2023} is
+set up such that the mean is learned in the same way as in standard regression. We look at both.
 
-\textbf{Uncertainty and listeners.} This is very much in keeping with our second research question. Watcharasupat \emph{et al.}~\cite{watcharasupat2025} report that
-a number of methods do a good job of predicting the mean rating on DEAM, but not the degree of rater disagreement. We take that work a step further by looking at how
-reliably the degree of disagreement can be measured from ten raters and by training the same model head separately on the mean ratings and on the individual ratings.
+\textbf{Uncertainty and listeners.} This is closely related to our second research question. Watcharasupat \emph{et al.}~\cite{watcharasupat2025} report that a
+number of methods predict the mean rating on DEAM well, but not the degree of rater disagreement. We take that work a step further by looking at how reliably the
+degree of disagreement can be measured from ten raters and by training the same model head separately on the mean ratings and on the individual ratings.
 
-\textbf{Comparing the models.} The choice of data split can have an effect on which model comes out on top~\cite{bouthillier2021}. The models are therefore compared
+\textbf{Comparing the models.} The choice of data split can have an effect on which model performs best~\cite{bouthillier2021}. The models are therefore compared
 fold by fold rather than on a single test set.
 
 %======================================================================
@@ -152,25 +151,25 @@ except $\sigma_{\max}$, which is computed from the target. For this experiment o
 \input{tables/tab_final_accuracy}
 
 \subsection{Do Pretrained Features Help?}
-Yes and especially for valence. With the same ridge head MERT gives an $R^2$ improvement of $0.190$ $[0.156,0.224]$ over openSMILE for valence and $0.082$
-$[0.057,0.107]$ for arousal and is better in all ten folds for both (Table~\ref{tab:accuracy}). That's well within our main criterion of at least 75\,\% of the
-folds. A likely explanation is that openSMILE already has loudness and energy in it (which are correlated with arousal) whereas valence is more a function of harmony
-and style. We didn't test that. On openSMILE the SVR is marginally more accurate than ridge ($0.394$/$0.699$) but is a long way behind MERT for valence.
+Yes, and especially for valence. With the same ridge head, MERT gives an $R^2$ improvement of $0.190$ $[0.156,0.224]$ over openSMILE for valence and $0.082$
+$[0.057,0.107]$ for arousal, and is better in all ten folds for both (Table~\ref{tab:accuracy}). This meets our main criterion of at least 75\,\% of the folds. A
+likely explanation is that openSMILE already has loudness and energy in it (which are correlated with arousal), whereas valence is more a function of harmony and
+style. We did not test this. On openSMILE, the SVR is marginally more accurate than ridge ($0.394$/$0.699$) but is a long way behind MERT for valence.
 
-Is it the music in MERT's training data that's responsible? We repeated the experiment with PANNs (trained on general audio). PANNs again beats openSMILE in all 10
-folds ($+0.158$ and $+0.071$). MERT is only $0.032$ $[0.006,0.058]$ ahead of PANNs in valence and $0.011$ $[-0.005,0.027]$ in arousal and wins 7 and 6 of the 10
-folds respectively, which is well short of the 75\,\% threshold. The bulk of the gain is therefore due to the pretraining on the large amount of audio. There may be
-a small additional benefit from music in valence, but that is not established. There are two caveats to this comparison. Ridge had 13 layers of MERT to choose from
-and only one PANNs embedding. We also clip the standardised PANNs features at $\pm5$ (units that are effectively zero almost all of the time produce extremely
-extreme values otherwise). Without clipping, $R^2$ drops to $-0.392$/$0.355$. The clip was applied after we'd seen the test scores, but limits from 2 to 20 have at
-most a $0.02$ effect on $R^2$.
+Is it the music in MERT's training data that is responsible? We repeated the experiment with PANNs (trained on general audio). PANNs also beats openSMILE in all ten
+folds ($+0.158$ and $+0.071$). MERT is only $0.032$ $[0.006,0.058]$ ahead of PANNs in valence and $0.011$ $[-0.005,0.027]$ in arousal, and wins 7 and 6 of the ten
+folds respectively, which does not meet the 75\,\% threshold. The bulk of the gain is therefore due to pretraining on a large amount of audio. There may be a small
+additional benefit from music in valence, but that is not established. There are two caveats to this comparison. Ridge had 13 layers of MERT to choose from and only
+one PANNs embedding. We also clip the standardised PANNs features at $\pm5$ (units that are zero almost all of the time produce very extreme values otherwise).
+Without clipping, $R^2$ drops to $-0.392$/$0.355$. The limit was set after we had seen the test scores, but limits from 2 to 20 have at most a $0.02$ effect on
+$R^2$.
 
-The gain is not due to artists being shared between the training and test data. If the folds completely ignore the artist then the $R^2$ goes up only a tiny bit
-(from $0.383$/$0.676$ to $0.396$/$0.677$ for openSMILE and from $0.573$/$0.758$ to $0.591$/$0.765$ for MERT). There's some headroom above those values. Bearing in
-mind the noise in the average of around ten ratings you'd expect a perfect model to get to around $0.79$ for valence and $0.85$ for arousal.
+The gain is not due to artists being shared between the training and test data. If the folds ignore the artist, $R^2$ goes up only slightly (from $0.383$/$0.676$ to
+$0.396$/$0.677$ for openSMILE and from $0.573$/$0.758$ to $0.591$/$0.765$ for MERT). There is some headroom above those values: given the noise in the average of
+around ten ratings, a perfect model would be expected to reach about $0.79$ for valence and $0.85$ for arousal.
 
-To check the computation we re-extracted the MERT features on a second machine with completely different hardware. The ridge gives the same $R^2$ to four decimals
-and in the retrained heads with $\beta=0$ there is no change in prediction by more than $0.009$.
+To check the computation, we re-extracted the MERT features on a second machine with different hardware. The ridge gives the same $R^2$ to four decimals, and in the
+retrained heads with $\beta=0$ no prediction changes by more than $0.009$.
 
 \subsection{Does Learning $\sigma$ Cost Accuracy?}   % proposed owner: Cem; this is the ablation
 Our rule, fixed before the runs, compares $\beta=0.5$ with ``MLP, MSE'' on openSMILE and calls them equivalent if the 90\,\% bootstrap interval of $\Delta R^2$ lies
@@ -264,12 +263,12 @@ are to fine-tune MERT instead of keeping it frozen, to test on a second dataset,
 
 \appendices
 \section{Contributions}   % everybody checks their own line
-\textbf{Efe Kumru:}
-extracted the openSMILE features and built the ridge and SVR baselines; found and corrected the two errors in the 2013 data (valence and arousal ratings were
-swapped, and the features described the full song instead of the rated excerpt). Ran the comparison with random folds, carried out the PANNs experiments (ridge, the
-limit on extreme values, and 25 training runs of the heads under rules written in advance). Ran the openSMILE probe for listener disagreement. Reproduced the MERT
-results on a second computer. Built the live demo. In this report, wrote the introduction, the related work, the section on pretrained features, the paragraphs on
-the data errors and on the openSMILE probe, the PANNs results in the sections on the cost and the use of $\sigma$, and drafts of the abstract and the conclusion.
+\textbf{Efe Kumru:} extracted the openSMILE features and built the ridge and SVR baselines;
+found and corrected the two errors in the 2013 data (valence and arousal ratings were swapped, and the features described the full song instead of the rated
+excerpt). Ran the comparison with random folds and carried out the PANNs experiments (ridge, the limit on extreme values, and 25 training runs of the heads under
+rules written in advance). Ran the openSMILE probe for listener disagreement. Reproduced the MERT results on a second computer. Built the live demo. In this report,
+wrote the introduction, the related work, the section on pretrained features, the paragraphs on the data errors and on the openSMILE probe, the PANNs results in the
+sections on the cost and the use of $\sigma$, and drafts of the abstract and the conclusion.
 
 \textbf{Cem \"Ozkul:} the MLP heads with and without $\sigma$ ($\beta$-NLL, faithful loss, seed ensembles) and their runs on both feature sets; the matched-network
 experiment, following a finding by Can in review; the exact constant-$\sigma$ reference in the evaluation script; reviews of the training code and of the
