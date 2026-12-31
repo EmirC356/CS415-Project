@@ -327,12 +327,12 @@ slides:
     timing: 45
     kicker: "Successful and failed cases"
     assert: "The worst misses are clips rated positive that we *predict as negative*"
-    columns: ["Valence", "Arousal", "What we hear"]
+    columns: ["Valence", "Arousal", "Song"]
     rows:
-      - { k: "Best: 1296", cells: [{ v: "[[g1_v]] → [[g1_vp]]", mark: yes }, "[[g1_a]] → [[g1_ap]]", "*[Emir: listen]*"] }
-      - { k: "Worst: 1010", cells: [{ v: "[[f1_v]] → −[[f1_vp]]", mark: no }, "[[f1_a]] → −[[f1_ap]]", "*[Emir: listen]*"] }
-      - { k: "Second: 262", cells: [{ v: "[[f2_v]] → −[[f2_vp]]", mark: no }, "[[f2_a]] → −[[f2_ap]]", "*[Emir: listen]*"] }
-      - { k: "Third: 189", cells: [{ v: "[[f3_v]] → −[[f3_vp]]", mark: no }, "[[f3_a]] → −[[f3_ap]]", "*[Emir: listen]*"] }
+      - { k: "Best: 1296", cells: [{ v: "[[g1_v]] → [[g1_vp]]", mark: yes }, "[[g1_a]] → [[g1_ap]]", "Everybody Loves Me"] }
+      - { k: "Worst: 1010", cells: [{ v: "[[f1_v]] → −[[f1_vp]]", mark: no }, "[[f1_a]] → −[[f1_ap]]", "Bad Trip"] }
+      - { k: "Second: 262", cells: [{ v: "[[f2_v]] → −[[f2_vp]]", mark: no }, "[[f2_a]] → −[[f2_ap]]", "The Entertainer"] }
+      - { k: "Third: 189", cells: [{ v: "[[f3_v]] → −[[f3_vp]]", mark: no }, "[[f3_a]] → −[[f3_ap]]", "Wild Rover"] }
     legend: "Rated → predicted. MERT, MLP with σ (β = 0). Picked by rule: smallest and largest errors."
     notes: "[Emir: own words] Play a few seconds of one failure. Genres: 1296 country-folk, 1010 blues, soul and rock, 262 country, 189 classical."
 
@@ -345,7 +345,7 @@ slides:
     points:
       - "MERT raises R² by [[c2_v]] for valence and [[c2_a]] for arousal"
       - "σ ranks errors; no reliable evidence that it shows disagreement"
-      - "*[All: future directions, same as in the report]*"
+      - "Next: fine-tune MERT, a second dataset, more ratings per clip"
     links: ["github.com/EmirC356/CS415-Project"]
     notes: "[Emir: own words] One dataset, about ten raters per clip, no fine-tuning."
 
