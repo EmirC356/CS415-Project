@@ -21,7 +21,7 @@ python data/audit/check_va_swap.py --raw data/raw --fix --labels data/interim/la
 
 ## Fold file
 
-**Owner:** Emir. **Path:** `splits/folds_artist.csv` (artist-grouped). A second file, `splits/folds_random.csv`, holds the random comparison and is made after the report.
+**Owner:** Emir. **Path:** `splits/folds_artist.csv` (artist-grouped). A second file, `splits/folds_random.csv`, holds the random comparison: same columns, `StratifiedKFold(n_splits=10, shuffle=True, random_state=415)` on `quadrant` without groups, rows sorted by `song_id`. Both files come from `splits/make_folds.py`.
 
 | Column | Type | Meaning |
 |---|---|---|
