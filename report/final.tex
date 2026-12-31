@@ -263,12 +263,12 @@ are to fine-tune MERT instead of keeping it frozen, to test on a second dataset,
 
 \appendices
 \section{Contributions}   % everybody checks their own line
-\textbf{Efe Kumru:} extracted the openSMILE features and built the ridge and SVR baselines;
-found and corrected the two errors in the 2013 data (valence and arousal ratings were swapped, and the features described the full song instead of the rated
-excerpt). Ran the comparison with random folds and carried out the PANNs experiments (ridge, the limit on extreme values, and 25 training runs of the heads under
-rules written in advance). Ran the openSMILE probe for listener disagreement. Reproduced the MERT results on a second computer. Built the live demo. In this report,
-wrote the introduction, the related work, the section on pretrained features, the paragraphs on the data errors and on the openSMILE probe, the PANNs results in the
-sections on the cost and the use of $\sigma$, and drafts of the abstract and the conclusion.
+\textbf{Efe Kumru:} computed the clip-level openSMILE features from the DEAM files and built the ridge and SVR baselines; found and corrected the two errors in the
+2013 data (valence and arousal ratings were swapped, and the features described the full song instead of the rated excerpt); ran the comparison with random folds;
+carried out the PANNs experiments (ridge, the limit on extreme values, and 25 training runs of the heads under rules written in advance); ran the openSMILE probe for
+listener disagreement; reproduced the MERT results on a second computer; built the live demo; and wrote most of the progress report. In this report: the abstract,
+the introduction, the related work, the section on pretrained features, the paragraphs on the data errors and on the openSMILE probe, the PANNs results in the
+sections on the cost and the use of $\sigma$, and a draft of the conclusion.
 
 \textbf{Cem \"Ozkul:} the MLP heads with and without $\sigma$ ($\beta$-NLL, faithful loss, seed ensembles) and their runs on both feature sets; the matched-network
 experiment, following a finding by Can in review; the exact constant-$\sigma$ reference in the evaluation script; reviews of the training code and of the
