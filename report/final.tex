@@ -125,11 +125,20 @@ All MLPs use AdamW (learning rate $10^{-3}$, weight decay $10^{-4}$, batch size 
 squared error if not. We average five seeds~\cite{lakshminarayanan2017}; the variance of the ensemble is the mean of the five $\sigma^2$ plus the variance of the five $\hat\mu$.
 
 \subsection{What $\sigma$ Can Measure}   % proposed owner: Can
-TODO
-% Required: mathematical formulation. Equations to use (the first is already in main.tex):
-% - trained on the mean rating:       E[(ybar - f)^2] = (mu - f)^2 + s^2/n
-% - trained on individual ratings:    E[(y - f)^2]    = (mu - f)^2 + s^2
-% - the difference of the two:        s^2 (1 - 1/n)   [docs/h2c_protocol.md]
+If we use a Gaussian with a fixed $\sigma$ for every clip, minimizing the negative log-likelihood is the same as minimizing the squared error. Because our network also predicts
+$\sigma$ per clip, it learns how large its squared error is expected to be, so what $\sigma$ represents depends on the training target. Let $\mu_i$ be the average rating clip $i$
+would receive from all possible listeners, and let $s_i^2$ be the variance across listeners. We write $y_{ij}$ for an individual rating and $\bar y_i$ for the mean of $n$ independent
+ratings. For any clip not used during training,
+\begin{align}
+\mathbb{E}\big[(\bar y_i-\hat\mu_i)^2\big] &= (\mu_i-\hat\mu_i)^2+s_i^2/n, \label{eq:mean}\\
+\mathbb{E}\big[(y_{ij}-\hat\mu_i)^2\big] &= (\mu_i-\hat\mu_i)^2+s_i^2. \label{eq:single}
+\end{align}
+Training on mean ratings leaves only $s_i^2/n$ of the listener variance in the target, which is just one tenth of $s_i^2$ when there are ten raters. In this setup, $\sigma$ reflects
+how far the prediction is from the mean rating rather than how much individual listeners disagree, and sampling noise in the mean accounts for about half of $\sigma^2$. When the
+model is trained on individual ratings instead, the full $s_i^2$ remains in the target, leaving a difference of $s_i^2(1-1/n)$ between the two targets.
+
+To test this, we trained the same network on MERT features twice: once on the mean ratings and once on the individual ratings. We kept the loss and all other settings identical
+except $\sigma_{\max}$, which is computed from the target. In each fold, the MERT layer was selected separately using the validation data.
 
 %======================================================================
 \section{Results and Discussion}
@@ -200,18 +209,30 @@ PANNs gives the same picture: coverage is right, but for arousal the learned $\s
 \input{tables/tab_final_cases}
 
 \subsection{Does $\sigma$ Measure Listener Disagreement?}   % proposed owner: Can
-TODO
-% - Split-half reliability of the listener sd s: 0.00 / 0.04 raw, 0.21 / 0.13 rater-adjusted. [audit_report.md]
-% - Probe (H2b): MERT predicts the mean better than random MERT in 10/10 folds, but s beyond the mean only in 7/10 (V) and 6/10 (A)
-%   folds, Holm p = 0.275. Not supported. A signal worth 5 % of Var(s) would be found in only 50 % / 22 % of runs. [h2b_reading.md]
-% - The openSMILE probe is written out below (Efe).
-% - Two targets (H2c): the 95 % interval covers 60 % / 57 % of single ratings when trained on mean ratings, 95 % / 95 % when trained on
-%   individual ratings. This follows from the equations, so it is a check, not a finding. [h2c.md]
-% - Which clips divide listeners, beyond the mean: P = 0.75 in both dimensions, Holm p = 0.203. Not supported. [h2c.md]
-% - Wording: "no reliable evidence, low power". NOT "there is no such information".
+\textbf{Overall spread.} The results match (\ref{eq:mean}) and (\ref{eq:single}). When we trained on mean ratings, the average $\sigma$ was $0.18$ in both dimensions; its 95\,\%
+interval covered 94\,\% of the mean ratings for valence and 95\,\% for arousal, but only 60\,\% and 57\,\% of the individual ratings. When we trained on individual ratings, the
+average $\sigma$ increased to $0.42$, and the 95\,\% interval covered 95\,\% of them in both dimensions. Since we expected this result from the equations, we use it only to check that
+the training works correctly.
+
+\textbf{Single clips.} A harder question is whether $\sigma$ can tell which clips listeners disagree on more, since the per-clip spread $s$ is estimated from only about ten
+raters. Splitting each clip's raters in half and comparing the two spreads gives a reliability, estimated for ten raters, of $0.00$ for valence and $0.04$ for arousal. Because
+individual raters differ in their baseline scores and how widely they use the scale, correcting for rater bias raises reliability to $0.21$ and $0.13$, so we use the corrected ratings
+in the tests below. Finally, ratings near the ends of the scale have less room to vary, which ties the spread to the mean; we only look for information beyond what the mean already
+gives.
+
+We ran two tests with decision criteria fixed in advance: spread prediction had to improve in at least 75\,\% of the folds and pass a Holm-corrected $p<0.05$. First, we trained a linear
+probe on frozen MERT features and compared it against the same probe on a MERT with random weights. Pretrained MERT beat the random baseline on mean ratings in all ten folds, confirming
+that the probe setup works. On the spread, adding MERT features to the mean ratings improved the prediction in only 7 folds for valence and 6 for arousal ($p=0.28$ for both). Second, we
+took the difference in predicted $\sigma^2$ between the two networks and tested whether adding it improves over predicting spread from the predicted means alone. In both dimensions, it
+improved in 7 folds, tied in 1, and did worse in 2. If we count a tie as half, this is enough for the 75\,\% rule, but the $p$-value is still too high ($p=0.20$ for both).
 
 We also ran the probe on openSMILE. Beyond the mean ratings, the features do not improve the prediction of the listener spread: the average $\Delta R^2$ over folds is $-0.004$ for
 valence and $-0.026$ for arousal (Holm-corrected $p=0.19$ and $0.62$). This is no reliable evidence, but with few raters per clip the test has low power.
+
+Since neither test passed both rules, we found no reliable evidence that our models can identify which clips have greater listener disagreement. That null result does not rule out
+a weak signal, as power simulations show. When the features explain 5\,\% of the variance in $s$, the linear probe passes the 75\,\% fold rule in only 50\,\% of runs for valence and
+22\,\% for arousal. In a post-hoc simulation for the second test (run after observing the results), a signal with a $0.5$ correlation to the true spread was detected in about 80\,\% of
+runs, but for a $0.35$ correlation detection dropped to 33\,\% and 38\,\%.
 
 \subsection{Successful and Failed Cases}   % proposed owner: Emir
 TODO
@@ -246,11 +267,14 @@ cost and the use of $\sigma$, and drafts of the abstract and the conclusion.
 experiment, following a finding by Can in review; the exact constant-$\sigma$ reference in the evaluation script; reviews of the training code and of the
 individual-ratings experiment; the sections on the heads, on the cost of $\sigma$ and on its use.
 
-TODO: Can, Emir
+\textbf{Can Y\"uzbey:} initial research plan and repository setup; data audit, corrected label file used across all experiments, and listener rating reliability analysis; extraction of
+MERT, random-weight MERT, and PANNs features; MERT ridge baseline, linear probe for listener disagreement, and comparison of networks trained on mean vs.\ individual ratings; review of the
+evaluation script and faithful-loss experiment (including finding that the output layers started from different weights); and the report sections on what $\sigma$ can measure and listener
+disagreement, except the openSMILE paragraph.
+
+TODO: Emir
 
 % From the git history and issue #14; correct what is wrong, add report and video work.
-% - Can: data audit and label file, rater reliability, MERT, random-MERT and PANNs extraction, MERT ridge, probe (H2b), heads on
-%   individual ratings (H2c), reviews.
 % - Cem: MSE and heteroscedastic MLPs, beta-NLL and faithful loss, seed ensembles, runs on both feature sets, matched twin, exact C5.
 % - Efe: openSMILE features, ridge and SVR baselines, label swap and excerpt fixes, progress report, references.
 % - Emir: artist-grouped and random folds with integrity test, evaluation scripts, criteria report, validation-fold predictions.
